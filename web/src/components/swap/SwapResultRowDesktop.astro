@@ -21,8 +21,7 @@ type Props = {
   comparisonBasis: SwapComparisonBasis
   isBest?: boolean
   isLeastKyc?: boolean
-  isCurrent?: boolean
-  /** Zebra shading. Overridden by best/current highlights. */
+  /** Zebra shading. Overridden by the best-rate highlight. */
   stripe?: boolean
 }
 
@@ -35,7 +34,6 @@ const {
   comparisonBasis,
   isBest = false,
   isLeastKyc = false,
-  isCurrent = false,
   stripe = false,
 } = Astro.props
 
@@ -69,14 +67,13 @@ const hasDetailsPanel =
     i2pUrls.length > 0 ||
     registrationCountry !== null)
 
-// Class order matters: stripe first so best/current bg-* overrides win, and
+// Class order matters: stripe first so the best-rate bg-* override wins, and
 // hover sits after stripe so hover brightens past the stripe tint.
 const rowWrapperClasses = cn(
   'col-span-full grid grid-cols-subgrid border-b border-l-2 border-night-700/40 transition-colors duration-200',
   stripe && 'bg-night-800/30',
   isBest && 'border-l-green-500 bg-green-500/[0.03]',
-  !isBest && isCurrent && 'border-l-blue-500 bg-blue-500/[0.03]',
-  !isBest && !isCurrent && 'border-l-transparent hover:bg-night-800/60',
+  !isBest && 'border-l-transparent hover:bg-night-800/60',
   quote.stale && 'opacity-80'
 )
 const innerClasses = cn(

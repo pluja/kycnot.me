@@ -26,12 +26,11 @@ type QuoteData = {
 }
 
 type Props = HTMLAttributes<'div'> & {
-  highlightSlug?: string
   /** Action result from a POST submission. URL params only pre-fill the form; the aggregator only runs via the action. */
   quoteData?: QuoteData | null
 }
 
-const { class: className, highlightSlug, quoteData, ...htmlProps } = Astro.props
+const { class: className, quoteData, ...htmlProps } = Astro.props
 
 const currencies = await getSwapCurrencies()
 if (currencies.degraded) {
@@ -312,7 +311,6 @@ const flipSendAmount = (() => {
                 currencyFrom={fromOption}
                 currencyTo={toOption}
                 amountSide={amountSide}
-                highlightSlug={highlightSlug}
                 class=""
               />
             </>

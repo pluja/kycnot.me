@@ -18,18 +18,9 @@ type Props = HTMLAttributes<'div'> & {
   currencyFrom: { code: string; network: string }
   currencyTo: { code: string; network: string }
   amountSide: 'receive' | 'send'
-  highlightSlug?: string
 }
 
-const {
-  result,
-  currencyFrom,
-  currencyTo,
-  amountSide,
-  highlightSlug,
-  class: className,
-  ...htmlProps
-} = Astro.props
+const { result, currencyFrom, currencyTo, amountSide, class: className, ...htmlProps } = Astro.props
 const currencyFromLabel = currencyFrom.network
   ? `${currencyFrom.code} (${currencyFrom.network})`
   : currencyFrom.code
@@ -99,7 +90,6 @@ const DESKTOP_GRID_COLS =
               comparisonBasis={comparisonBasis}
               isBest={item.serviceSlug === bestRateServiceSlug}
               isLeastKyc={leastKycServiceSlugs.has(item.serviceSlug)}
-              isCurrent={highlightSlug !== undefined && item.serviceSlug === highlightSlug}
               stripe={i % 2 === 1}
             />
           ))}
@@ -116,7 +106,6 @@ const DESKTOP_GRID_COLS =
               comparisonBasis={comparisonBasis}
               isBest={item.serviceSlug === bestRateServiceSlug}
               isLeastKyc={leastKycServiceSlugs.has(item.serviceSlug)}
-              isCurrent={highlightSlug !== undefined && item.serviceSlug === highlightSlug}
             />
           ))}
         </ul>

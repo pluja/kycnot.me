@@ -21,7 +21,6 @@ type Props = {
   comparisonBasis: SwapComparisonBasis
   isBest?: boolean
   isLeastKyc?: boolean
-  isCurrent?: boolean
 }
 
 const {
@@ -33,7 +32,6 @@ const {
   comparisonBasis,
   isBest = false,
   isLeastKyc = false,
-  isCurrent = false,
 } = Astro.props
 
 const { service } = item
@@ -68,11 +66,9 @@ const hasDetailsPanel =
 
 const cardClasses = cn(
   'block rounded-lg border px-3 py-2.5 transition-colors duration-200',
-  isCurrent
-    ? 'border-blue-400/50 bg-blue-500/10'
-    : isBest
-      ? 'border-green-500/30 bg-green-500/[0.04]'
-      : 'border-night-700/60 bg-night-800/60 hover:border-night-600',
+  isBest
+    ? 'border-green-500/30 bg-green-500/[0.04]'
+    : 'border-night-700/60 bg-night-800/60 hover:border-night-600',
   quote.stale && 'opacity-80'
 )
 ---
