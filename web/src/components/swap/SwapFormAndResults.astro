@@ -11,7 +11,7 @@ import SwapResultsTable from '../../components/swap/SwapResultsTable.astro'
 import { cn } from '../../lib/cn'
 import { type AggregatedResultWithService } from '../../lib/exchange/aggregator'
 import { getSwapCurrencies } from '../../lib/exchange/swapCurrencies'
-import { buildSwapUrl } from '../../lib/exchange/swapUrls'
+import { buildSwapUrl, defaultSendAmountFor } from '../../lib/exchange/swapUrls'
 import { zodParseQueryParamsStoringErrors } from '../../lib/parseUrlFilters'
 
 import { findBestRateServiceSlug, formatSwapAmount, formatSwapRate, sortSwapResults } from './swapResultUi'
@@ -59,11 +59,6 @@ const { data: params } = zodParseQueryParamsStoringErrors(
   },
   Astro
 )
-
-// BTC default avoids landing on a $1000 trade.
-function defaultSendAmountFor(currency: string): number {
-  return currency === 'btc' ? 0.01 : 1
-}
 
 // quoteData (POST action result) is the source of truth. GET URL params
 // only pre-fill the form; sendAmount wins when both sides are set.
@@ -167,15 +162,7 @@ const flipSendAmount = (() => {
 ---
 
 <div {...htmlProps} class={cn('mx-auto max-w-5xl', className)}>
-  <div class="mx-auto max-w-xl">
-    <SwapPopularPairs
-      currentFrom={input.from}
-      currentTo={input.to}
-      sortBy={input.sortBy}
-      approvedOnly={input.approvedOnly}
-      resultsId={RESULTS_ID}
-    />
-
+  <div class="mx-auto max-w-3xl">
     <SwapForm
       input={input}
       currencies={currencies}
@@ -183,6 +170,14 @@ const flipSendAmount = (() => {
       flipSendAmount={flipSendAmount}
       estimate={estimate}
       class="mt-3"
+    />
+
+    <SwapPopularPairs
+      currentFrom={input.from}
+      currentTo={input.to}
+      sortBy={input.sortBy}
+      approvedOnly={input.approvedOnly}
+      class="mt-2"
     />
   </div>
 
@@ -251,7 +246,7 @@ const flipSendAmount = (() => {
             </div>
           ) : (
             <>
-              <div class="rounded-lg border border-night-700/50 bg-night-800/30 px-3 py-2 text-sm">
+              <div class="px-1 pb-1 text-sm">
                 <div class="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
                   <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <div class="text-day-400">
@@ -277,34 +272,40 @@ const flipSendAmount = (() => {
                         </a>
                       </div>
                     )}
+                    <details class="relative">
+                      <summary class="inline-flex cursor-pointer list-none items-center gap-1 text-xs text-day-500 hover:text-day-300 [&::-webkit-details-marker]:hidden">
+                        <Icon name="ri:information-line" class="size-3.5" />
+                        <span class="sr-only sm:not-sr-only">Icon guide</span>
+                      </summary>
+                      <div class="absolute top-full left-0 z-20 mt-2 w-72 rounded-lg border border-night-600 bg-night-800 p-3 shadow-lg sm:w-80">
+                        <ul class="space-y-1.5 text-xs text-day-400">
+                          <li class="flex items-start gap-2">
+                            <Icon
+                              name="ri:shield-check-line"
+                              class="mt-0.5 size-3.5 shrink-0 text-green-400"
+                            />
+                            <span>
+                              <strong class="text-day-200">OrangeFren Guarantee</strong>: your trade is
+                              protected if this provider violates its own stated policies. Read the FAQ below
+                              for more information.
+                            </span>
+                          </li>
+                          <li class="flex items-start gap-2">
+                            <Icon name="ri:scan-line" class="mt-0.5 size-3.5 shrink-0 text-cyan-400" />
+                            <span>
+                              <strong class="text-day-200">AML pre-check</strong>: submit your wallet address
+                              to the provider's support before sending; if they give an OK, no KYC on this
+                              swap.
+                            </span>
+                          </li>
+                        </ul>
+                      </div>
+                    </details>
                   </div>
 
                   <SwapResultControls input={input} resultsId={RESULTS_ID} />
                 </div>
               </div>
-
-              <details class="mt-4 px-2">
-                <summary class="inline-flex cursor-pointer list-none items-center gap-1 text-xs text-day-500 hover:text-day-300">
-                  <Icon name="ri:information-line" class="size-3.5" />
-                  What do the icons mean?
-                </summary>
-                <ul class="mt-2 space-y-1.5 text-xs text-day-400">
-                  <li class="flex items-start gap-2">
-                    <Icon name="ri:shield-check-line" class="mt-0.5 size-3.5 shrink-0 text-green-400" />
-                    <span>
-                      <strong class="text-day-200">OrangeFren Guarantee</strong>: your trade is protected if
-                      this provider violates its own stated policies. Read the FAQ below for more information.
-                    </span>
-                  </li>
-                  <li class="flex items-start gap-2">
-                    <Icon name="ri:scan-line" class="mt-0.5 size-3.5 shrink-0 text-cyan-400" />
-                    <span>
-                      <strong class="text-day-200">AML pre-check</strong>: submit your wallet address to the
-                      provider's support before sending; if they give an OK, no KYC on this swap.
-                    </span>
-                  </li>
-                </ul>
-              </details>
 
               <SwapResultsTable
                 result={displayResult}

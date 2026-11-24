@@ -3,55 +3,53 @@ import { Icon } from 'astro-icon/components'
 
 import { cn } from '../../lib/cn'
 import { formatCurrencyLabel, SWAP_CHIPS_PAIRS } from '../../lib/exchange/swapPageInfo'
-import { buildSwapUrl, SWAP_OOB_TARGETS } from '../../lib/exchange/swapUrls'
+import { buildSwapUrl, defaultSendAmountFor } from '../../lib/exchange/swapUrls'
 
 type Props = {
   currentFrom: string
   currentTo: string
   sortBy: 'kyc' | 'rate' | 'score'
   approvedOnly: boolean
-  resultsId: string
+  class?: string
 }
 
-const { currentFrom, currentTo, sortBy, approvedOnly, resultsId } = Astro.props
+const { currentFrom, currentTo, sortBy, approvedOnly, class: className } = Astro.props
 ---
 
-<div id="swap-popular-pairs">
-  <span class="mb-1.5 block text-[10px] font-semibold tracking-[0.2em] text-day-500 uppercase">Popular</span>
-  <div class="grid grid-cols-2 gap-1.5 xs:grid-cols-3 sm:grid-cols-6">
-    {
-      SWAP_CHIPS_PAIRS.map(({ from, to }) => {
-        const isActive = from === currentFrom && to === currentTo
-        return (
-          <a
-            href={buildSwapUrl(from, to, { sortBy, approvedOnly })}
-            hx-get={buildSwapUrl(from, to, { sortBy, approvedOnly })}
-            hx-target={`#${resultsId}`}
-            hx-select={`#${resultsId}`}
-            hx-swap="outerHTML"
-            hx-select-oob={SWAP_OOB_TARGETS}
-            hx-push-url="true"
-            hx-indicator={`#${resultsId}`}
-            aria-current={isActive ? 'true' : undefined}
+<nav
+  id="swap-popular-pairs"
+  aria-label="Popular pairs"
+  class={cn(
+    '-mx-6 flex items-center gap-1 overflow-x-auto px-6 text-xs whitespace-nowrap [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0',
+    className
+  )}
+>
+  <span class="mr-1 shrink-0 text-day-500">Popular:</span>
+  {
+    SWAP_CHIPS_PAIRS.map(({ from, to }) => {
+      const isActive = from === currentFrom && to === currentTo
+      return (
+        <a
+          href={buildSwapUrl(from, to, { sortBy, approvedOnly })}
+          data-swap-pair
+          data-swap-send-amount={defaultSendAmountFor(from)}
+          aria-current={isActive ? 'true' : undefined}
+          class={cn(
+            'group inline-flex shrink-0 items-center gap-0.5 rounded-sm px-1.5 py-0.5 font-title font-semibold transition-colors',
+            isActive ? 'bg-green-500/10 text-green-300' : 'text-day-300 hover:bg-night-800 hover:text-white'
+          )}
+        >
+          {formatCurrencyLabel(from)}
+          <Icon
+            name="ri:arrow-right-line"
             class={cn(
-              'group inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 font-title text-xs font-bold transition-all duration-150',
-              isActive
-                ? 'border-green-500/40 bg-green-500/10 text-green-100'
-                : 'border-night-700 bg-night-800 text-day-200 hover:border-night-600 hover:bg-night-700 hover:text-white'
+              'size-3 shrink-0 transition-colors',
+              isActive ? 'text-green-400' : 'text-day-600 group-hover:text-green-400'
             )}
-          >
-            {formatCurrencyLabel(from)}
-            <Icon
-              name="ri:arrow-right-line"
-              class={cn(
-                'size-3 shrink-0 transition-colors',
-                isActive ? 'text-green-300' : 'text-day-600 group-hover:text-green-400'
-              )}
-            />
-            {formatCurrencyLabel(to)}
-          </a>
-        )
-      })
-    }
-  </div>
-</div>
+          />
+          {formatCurrencyLabel(to)}
+        </a>
+      )
+    })
+  }
+</nav>

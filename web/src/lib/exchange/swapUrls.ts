@@ -1,7 +1,12 @@
 export const SWAP_OOB_TARGETS =
-  '#swap-page-heading,#swap-page-description,#swap-currency-from,#swap-currency-to,#swap-popular-pairs,#swap-flip,#swap-sort-state,#swap-approved-only-state'
+  '#swap-page-heading,#swap-currency-from,#swap-currency-to,#swap-popular-pairs,#swap-flip,#swap-sort-state,#swap-approved-only-state'
 
 export const SWAP_RESULTS_TARGET = '#swap-results'
+
+// defaultSendAmountFor starts BTC at 0.01 so the landing page doesn't quote a $1000 trade.
+export function defaultSendAmountFor(currency: string): number {
+  return currency === 'btc' ? 0.01 : 1
+}
 
 export type SwapAmountOpts = {
   sendAmount?: number

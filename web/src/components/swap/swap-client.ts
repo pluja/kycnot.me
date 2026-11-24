@@ -83,11 +83,11 @@ function onClick(event: MouseEvent) {
   // Preserve cmd/ctrl-click "open in new tab" semantics on flip and options.
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
 
-  const flip = target.closest<HTMLAnchorElement>('#swap-flip')
-  if (flip) {
+  const pairLink = target.closest<HTMLAnchorElement>('#swap-flip, [data-swap-pair]')
+  if (pairLink) {
     event.preventDefault()
     event.stopImmediatePropagation()
-    handleFlip(flip)
+    switchPair(pairLink)
     return
   }
 
@@ -174,8 +174,11 @@ function onToggle(event: Event) {
   requestAnimationFrame(() => search?.focus())
 }
 
-function handleFlip(flip: HTMLAnchorElement) {
-  const url = new URL(flip.href, window.location.href)
+// switchPair applies a pair link (the flip button or a popular pair) in place and
+// fetches its quotes. Popular pairs keep amounts out of their href so it stays a
+// clean, indexable URL, and carry the default amount in data-swap-send-amount.
+function switchPair(link: HTMLAnchorElement) {
+  const url = new URL(link.href, window.location.href)
   const newFrom = url.searchParams.get('from')
   const newTo = url.searchParams.get('to')
   if (!newFrom || !newTo) return
@@ -184,7 +187,7 @@ function handleFlip(flip: HTMLAnchorElement) {
   // input events, so HTMX submits exactly once with the fully-updated form.
   const send = document.querySelector<HTMLInputElement>('#swap-send')
   const receive = document.querySelector<HTMLInputElement>('#swap-receive')
-  if (send) send.value = url.searchParams.get('sendAmount') ?? ''
+  if (send) send.value = url.searchParams.get('sendAmount') ?? link.dataset.swapSendAmount ?? ''
   if (receive) receive.value = url.searchParams.get('receiveAmount') ?? ''
 
   setSelected('from', newFrom, { silent: true })

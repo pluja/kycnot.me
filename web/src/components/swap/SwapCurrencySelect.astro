@@ -33,14 +33,9 @@ const { name, selected, input, popular, other, byValue, class: className, ...htm
 const selectedOption = byValue.get(selected) ?? popular[0] ?? other[0] ?? FALLBACK_OPTION
 ---
 
-<details
-  id={`swap-currency-${name}`}
-  data-swap-select
-  class={cn('group relative', className)}
-  {...htmlProps}
->
+<details id={`swap-currency-${name}`} data-swap-select class={cn('group relative', className)} {...htmlProps}>
   <summary
-    class="group/trigger inline-flex shrink-0 cursor-pointer list-none items-center gap-1.5 rounded-full border border-night-600 bg-night-800 py-1 pr-1.5 pl-2 transition-colors hover:border-night-500 [&::-webkit-details-marker]:hidden"
+    class="group/trigger inline-flex shrink-0 cursor-pointer list-none items-center gap-1.5 rounded-full border border-night-600 bg-night-700 py-1.5 pr-1.5 pl-2 transition-colors hover:border-night-500 hover:bg-night-600 [&::-webkit-details-marker]:hidden"
   >
     <Icon name={selectedOption.icon || FALLBACK_ICON} class="size-5 shrink-0" />
     <span class="font-title text-sm font-bold tracking-wide text-white sm:text-base">
@@ -85,44 +80,39 @@ const selectedOption = byValue.get(selected) ?? popular[0] ?? other[0] ?? FALLBA
     </div>
 
     <div class="max-h-64 overflow-y-auto" data-swap-select-list>
-      {popular.length > 0 && (
-        <div
-          class="mb-1 px-2 pt-1 pb-1 text-[10px] font-semibold tracking-[0.15em] text-day-500 uppercase"
-          data-swap-select-heading
-          data-group="popular"
-        >
-          Popular
-        </div>
-      )}
+      {
+        popular.length > 0 && (
+          <div
+            class="mb-1 px-2 pt-1 pb-1 text-[10px] font-semibold tracking-[0.15em] text-day-500 uppercase"
+            data-swap-select-heading
+            data-group="popular"
+          >
+            Popular
+          </div>
+        )
+      }
       {
         popular.map((o) => (
-          <SwapCurrencyOption
-            option={o}
-            name={name}
-            group="popular"
-            selected={selected}
-            input={input}
-          />
+          <SwapCurrencyOption option={o} name={name} group="popular" selected={selected} input={input} />
         ))
       }
-      {other.length > 0 && (
-        <div
-          class="mt-2 mb-1 px-2 pt-1 pb-1 text-[10px] font-semibold tracking-[0.15em] text-day-500 uppercase"
-          data-swap-select-heading
-          data-group="other"
-        >
-          All
-        </div>
-      )}
+      {
+        other.length > 0 && (
+          <div
+            class="mt-2 mb-1 px-2 pt-1 pb-1 text-[10px] font-semibold tracking-[0.15em] text-day-500 uppercase"
+            data-swap-select-heading
+            data-group="other"
+          >
+            All
+          </div>
+        )
+      }
       {
         other.map((o) => (
           <SwapCurrencyOption option={o} name={name} group="other" selected={selected} input={input} />
         ))
       }
-      <div
-        class="hidden px-3 py-6 text-center text-sm text-day-500"
-        data-swap-select-empty
-      >
+      <div class="hidden px-3 py-6 text-center text-sm text-day-500" data-swap-select-empty>
         No currencies match "<span data-swap-select-query></span>"
       </div>
     </div>
@@ -137,4 +127,3 @@ const selectedOption = byValue.get(selected) ?? popular[0] ?? other[0] ?? FALLBA
     contain-intrinsic-size: 0 36px;
   }
 </style>
-

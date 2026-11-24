@@ -44,7 +44,7 @@ const controlClass =
   }
 
   <label class={cn(controlClass, 'inline-flex items-center gap-1.5 px-2')}>
-    <Icon name="ri:sort-desc" class="size-3.5 text-day-500" />
+    <Icon name="ri:sort-desc" class="hidden size-3.5 text-day-500 sm:block" />
     <span class="sr-only">Sort by</span>
     <select
       name="sortBy"
@@ -64,7 +64,7 @@ const controlClass =
       checked={input.approvedOnly}
       class="size-3.5 rounded-sm border-night-600 bg-night-950 text-green-500 focus:ring-green-500/40"
     />
-    <span class="font-semibold">Only Approved or Verified</span>
+    <span class="font-semibold"><span class="hidden sm:inline">Only </span>Approved or Verified</span>
   </label>
 
   <button
