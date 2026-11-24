@@ -8,22 +8,28 @@ import KycPolicyPanel from './KycPolicyPanel.astro'
 import { describeGuaranteeCoverage } from './swapResultUi'
 import SwapRowMobileInner from './SwapRowMobileInner.astro'
 
+import type { SwapComparisonBasis } from './swapResultUi'
 import type { AggregatedResultWithService } from '../../lib/exchange/aggregator'
+import type { O } from 'ts-toolbelt'
 
 type Props = {
-  item: AggregatedResultWithService
+  item: O.NonNullable<AggregatedResultWithService, 'quote'>
+  amount: string
   currencyFromLabel: string
   currencyToLabel: string
   amountSide: 'receive' | 'send'
+  comparisonBasis: SwapComparisonBasis
   isBest?: boolean
   isCurrent?: boolean
 }
 
 const {
   item,
+  amount,
   currencyFromLabel,
   currencyToLabel,
   amountSide,
+  comparisonBasis,
   isBest = false,
   isCurrent = false,
 } = Astro.props
@@ -58,18 +64,15 @@ const hasDetailsPanel =
     i2pUrls.length > 0 ||
     registrationCountry !== null)
 
-const cardClasses =
-  quote !== null
-    ? cn(
-        'rounded-xl border p-3 transition-all duration-200',
-        isCurrent
-          ? 'border-blue-400/50 bg-blue-500/10'
-          : isBest
-            ? 'border-green-500/30 bg-green-500/[0.04]'
-            : 'border-night-700/60 bg-night-800/60 hover:border-night-600',
-        quote.stale && 'opacity-80'
-      )
-    : 'rounded-xl border border-night-700/60 bg-night-800/40 p-3 opacity-50'
+const cardClasses = cn(
+  'block rounded-lg border px-3 py-2.5 transition-colors duration-200',
+  isCurrent
+    ? 'border-blue-400/50 bg-blue-500/10'
+    : isBest
+      ? 'border-green-500/30 bg-green-500/[0.04]'
+      : 'border-night-700/60 bg-night-800/60 hover:border-night-600',
+  quote.stale && 'opacity-80'
+)
 ---
 
 <li>
@@ -82,9 +85,11 @@ const cardClasses =
         >
           <SwapRowMobileInner
             item={item}
+            amount={amount}
             currencyFromLabel={currencyFromLabel}
             currencyToLabel={currencyToLabel}
             amountSide={amountSide}
+            comparisonBasis={comparisonBasis}
             isBest={isBest}
             showChevron
           />
@@ -94,7 +99,7 @@ const cardClasses =
             serviceSlug={service.slug}
             kycPolicyMd={service.kycPolicyMd}
             kycAttributes={kycAttributes}
-            deepLinkUrl={quote?.deepLinkUrl ?? null}
+            deepLinkUrl={quote.deepLinkUrl}
             operatingSinceYear={operatingSinceYear}
             onionUrls={onionUrls}
             i2pUrls={i2pUrls}
@@ -110,9 +115,11 @@ const cardClasses =
       <div class={cardClasses}>
         <SwapRowMobileInner
           item={item}
+          amount={amount}
           currencyFromLabel={currencyFromLabel}
           currencyToLabel={currencyToLabel}
           amountSide={amountSide}
+          comparisonBasis={comparisonBasis}
           isBest={isBest}
           showChevron={false}
         />

@@ -2,11 +2,14 @@
 import { Icon } from 'astro-icon/components'
 
 import { cn } from '../../lib/cn'
+import Tooltip from '../Tooltip.astro'
 
+import SwapPicks from './SwapPicks.astro'
 import SwapResultRowDesktop from './SwapResultRowDesktop.astro'
 import SwapResultRowMobile from './SwapResultRowMobile.astro'
-import { findBestRateServiceSlug } from './swapResultUi'
+import { findBestRateServiceSlug, findSwapPicks, formatAlignedSwapAmounts } from './swapResultUi'
 
+import type { SwapComparisonBasis } from './swapResultUi'
 import type { AggregatedResultWithService } from '../../lib/exchange/aggregator'
 import type { HTMLAttributes } from 'astro/types'
 import type { O } from 'ts-toolbelt'
@@ -19,9 +22,18 @@ type Props = HTMLAttributes<'div'> & {
   highlightSlug?: string
 }
 
-const { result, currencyFrom, currencyTo, amountSide, highlightSlug, class: className, ...htmlProps } =
-  Astro.props
-const currencyFromLabel = currencyFrom.network ? `${currencyFrom.code} (${currencyFrom.network})` : currencyFrom.code
+const {
+  result,
+  currencyFrom,
+  currencyTo,
+  amountSide,
+  highlightSlug,
+  class: className,
+  ...htmlProps
+} = Astro.props
+const currencyFromLabel = currencyFrom.network
+  ? `${currencyFrom.code} (${currencyFrom.network})`
+  : currencyFrom.code
 const currencyToLabel = currencyTo.network ? `${currencyTo.code} (${currencyTo.network})` : currencyTo.code
 
 const quotes = result.filter(
@@ -29,12 +41,17 @@ const quotes = result.filter(
 )
 const hasRows = quotes.length > 0
 const bestRateServiceSlug = findBestRateServiceSlug(quotes, amountSide)
+const picks = findSwapPicks(quotes, amountSide)
+const amountOf = (item: (typeof quotes)[number]) =>
+  amountSide === 'send' ? item.quote.amountReceived : item.quote.amountFrom
+const rows = formatAlignedSwapAmounts(quotes, amountOf)
+const amountLabel = amountSide === 'send' ? currencyToLabel : currencyFromLabel
+const comparisonBasis: SwapComparisonBasis = quotes.some((item) => item.quote.marketSpreadPercent !== null)
+  ? 'market'
+  : 'best'
 
-const DESKTOP_GRID_COLS = [
-  'grid-cols-[auto_auto_auto_minmax(0,1fr)_auto_auto_auto]',
-  'md:grid-cols-[auto_auto_auto_minmax(0,1fr)_auto_auto_auto_auto]',
-  'lg:grid-cols-[auto_auto_auto_minmax(0,1fr)_auto_auto_auto_auto_auto]',
-].join(' ')
+const DESKTOP_GRID_COLS =
+  'grid-cols-[auto_auto_auto_minmax(0,1fr)_auto_auto] md:grid-cols-[auto_auto_auto_minmax(0,1fr)_auto_auto_auto]'
 ---
 
 <div {...htmlProps} class={cn('space-y-3', className)}>
@@ -51,29 +68,39 @@ const DESKTOP_GRID_COLS = [
       </div>
     ) : (
       <>
+        <SwapPicks picks={picks} amountLabel={amountLabel} amountSide={amountSide} />
+
         <div class={cn('hidden items-center gap-x-5 sm:grid', DESKTOP_GRID_COLS)}>
           <div class="col-span-full grid grid-cols-subgrid items-center border-b border-night-700/40 px-3 py-2.5 text-[11px] font-semibold tracking-wider text-day-500 uppercase">
             <div>Provider</div>
             <div class="text-center">Score</div>
             <div class="text-center">KYC</div>
             <div />
-            <div class="text-center">{amountSide === 'send' ? 'Receive' : 'Send'}</div>
-            <div class="hidden text-center lg:block">
-              Rate{' '}
-              <span class="font-normal tracking-normal text-day-600 normal-case">
-                ({currencyTo.code}/{currencyFrom.code})
-              </span>
+            <div class="text-right">{amountSide === 'send' ? 'You receive' : 'You send'}</div>
+            <div class="hidden text-center md:block">
+              <Tooltip
+                text={
+                  comparisonBasis === 'market'
+                    ? 'How far each quote is from the market rate. Lower is better.'
+                    : 'How far each quote is from the best one. Lower is better.'
+                }
+                position="top"
+              >
+                <span class="cursor-help underline decoration-dotted underline-offset-2">
+                  {comparisonBasis === 'market' ? 'vs market' : 'vs best'}
+                </span>
+              </Tooltip>
             </div>
-            <div class="text-center">Spread</div>
-            <div class="hidden text-center md:block">vs Market</div>
             <div />
           </div>
-          {quotes.map((item, i) => (
+          {rows.map(({ item, amount }, i) => (
             <SwapResultRowDesktop
               item={item}
+              amount={amount}
               currencyFromLabel={currencyFromLabel}
               currencyToLabel={currencyToLabel}
               amountSide={amountSide}
+              comparisonBasis={comparisonBasis}
               isBest={item.serviceSlug === bestRateServiceSlug}
               isCurrent={highlightSlug !== undefined && item.serviceSlug === highlightSlug}
               stripe={i % 2 === 1}
@@ -82,12 +109,14 @@ const DESKTOP_GRID_COLS = [
         </div>
 
         <ul class="space-y-2 sm:hidden">
-          {quotes.map((item) => (
+          {rows.map(({ item, amount }) => (
             <SwapResultRowMobile
               item={item}
+              amount={amount}
               currencyFromLabel={currencyFromLabel}
               currencyToLabel={currencyToLabel}
               amountSide={amountSide}
+              comparisonBasis={comparisonBasis}
               isBest={item.serviceSlug === bestRateServiceSlug}
               isCurrent={highlightSlug !== undefined && item.serviceSlug === highlightSlug}
             />

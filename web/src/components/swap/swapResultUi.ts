@@ -1,6 +1,9 @@
 import { getEventDisplay, pickPrimaryEvent } from '../../lib/eventKind'
+import { safeHttpUrl } from '../../lib/exchange/safeUrl'
+import { buildGoHref } from '../../lib/goLink'
 
 import type { DisplayableEvent, EventDisplay } from '../../lib/eventKind'
+import type { AggregatedResultWithService } from '../../lib/exchange/aggregator'
 
 export type SwapAmountSide = 'receive' | 'send'
 export type SwapSortBy = 'kyc' | 'rate' | 'score'
@@ -35,6 +38,30 @@ type SortableSwapResult = {
 
 export function formatSwapAmount(value: number): string {
   return value.toLocaleString(undefined, { maximumFractionDigits: 8 })
+}
+
+const MAX_SWAP_FRACTION_DIGITS = 8
+
+function countFractionDigits(value: number): number {
+  const parts = new Intl.NumberFormat(undefined, {
+    maximumFractionDigits: MAX_SWAP_FRACTION_DIGITS,
+  }).formatToParts(value)
+  return parts.find((part) => part.type === 'fraction')?.value.length ?? 0
+}
+
+// formatAlignedSwapAmounts gives every amount the same number of decimals so the digits line up.
+export function formatAlignedSwapAmounts<T>(
+  items: T[],
+  amountOf: (item: T) => number
+): { item: T; amount: string }[] {
+  const fractionDigits = Math.max(0, ...items.map((item) => countFractionDigits(amountOf(item))))
+  return items.map((item) => ({
+    item,
+    amount: amountOf(item).toLocaleString(undefined, {
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    }),
+  }))
 }
 
 export function formatSwapRate(value: number): string {
@@ -108,6 +135,30 @@ export function describeGuaranteeCoverage(
   }
 }
 
+type RateComparable = { amountFrom: number; amountReceived: number }
+
+// compareRates is negative when left is the better quote for this amount side.
+function compareRates(left: RateComparable, right: RateComparable, amountSide: SwapAmountSide): number {
+  return amountSide === 'send'
+    ? right.amountReceived - left.amountReceived
+    : left.amountFrom - right.amountFrom
+}
+
+type QuotedSwapResult<T extends SortableSwapResult> = T & { quote: NonNullable<T['quote']> }
+
+function withQuotes<T extends SortableSwapResult>(results: T[]): QuotedSwapResult<T>[] {
+  return results.filter((item): item is QuotedSwapResult<T> => item.quote !== null)
+}
+
+// findFirstBest keeps the earliest item on ties.
+function findFirstBest<T>(items: T[], compare: (left: T, right: T) => number): T | null {
+  let best: T | null = null
+  for (const item of items) {
+    if (best === null || compare(item, best) < 0) best = item
+  }
+  return best
+}
+
 export function sortSwapResults<T extends SortableSwapResult>(
   results: T[],
   sortBy: SwapSortBy,
@@ -131,21 +182,10 @@ export function sortSwapResults<T extends SortableSwapResult>(
         Number(left.item.service?.kycLevel ?? Number.POSITIVE_INFINITY) -
         Number(right.item.service?.kycLevel ?? Number.POSITIVE_INFINITY)
       if (kycDelta !== 0) return kycDelta
-    } else if (amountSide === 'send') {
-      const receivedDelta = right.item.quote.amountReceived - left.item.quote.amountReceived
-      if (receivedDelta !== 0) return receivedDelta
-    } else {
-      const amountFromDelta = left.item.quote.amountFrom - right.item.quote.amountFrom
-      if (amountFromDelta !== 0) return amountFromDelta
     }
 
-    if (amountSide === 'send') {
-      const receivedDelta = right.item.quote.amountReceived - left.item.quote.amountReceived
-      if (receivedDelta !== 0) return receivedDelta
-    } else {
-      const amountFromDelta = left.item.quote.amountFrom - right.item.quote.amountFrom
-      if (amountFromDelta !== 0) return amountFromDelta
-    }
+    const rateDelta = compareRates(left.item.quote, right.item.quote, amountSide)
+    if (rateDelta !== 0) return rateDelta
 
     return left.index - right.index
   })
@@ -156,24 +196,94 @@ export function findBestRateServiceSlug<T extends SortableSwapResult>(
   results: T[],
   amountSide: SwapAmountSide
 ): string | null {
-  const withQuote = results.filter(
-    (item): item is T & { quote: NonNullable<T['quote']> } => item.quote !== null
+  return (
+    findFirstBest(withQuotes(results), (left, right) => compareRates(left.quote, right.quote, amountSide))
+      ?.serviceSlug ?? null
   )
-  let best: (typeof withQuote)[number] | null = null
-  for (const item of withQuote) {
-    if (best === null) {
-      best = item
-      continue
-    }
-    if (
-      amountSide === 'send'
-        ? item.quote.amountReceived > best.quote.amountReceived
-        : item.quote.amountFrom < best.quote.amountFrom
-    ) {
-      best = item
+}
+
+export type SwapPickKind = 'best-rate' | 'least-kyc' | 'top-score'
+
+const MIN_QUOTES_FOR_PICKS = 2
+
+// findSwapPicks returns the best rate, least KYC and highest score quotes, merging
+// kinds when one provider wins several. Ties fall back to the better rate.
+export function findSwapPicks<T extends SortableSwapResult>(
+  results: T[],
+  amountSide: SwapAmountSide
+): { item: QuotedSwapResult<T>; kinds: SwapPickKind[] }[] {
+  const quoted = withQuotes(results)
+  if (quoted.length < MIN_QUOTES_FOR_PICKS) return []
+
+  const byRate = (left: QuotedSwapResult<T>, right: QuotedSwapResult<T>) =>
+    compareRates(left.quote, right.quote, amountSide)
+  const listed = quoted.filter((item) => item.service !== null)
+  const winners: [SwapPickKind, QuotedSwapResult<T> | null][] = [
+    ['best-rate', findFirstBest(quoted, byRate)],
+    [
+      'least-kyc',
+      findFirstBest(
+        listed,
+        (left, right) =>
+          Number(left.service?.kycLevel) - Number(right.service?.kycLevel) || byRate(left, right)
+      ),
+    ],
+    [
+      'top-score',
+      findFirstBest(
+        listed,
+        (left, right) =>
+          (right.service?.overallScore ?? 0) - (left.service?.overallScore ?? 0) || byRate(left, right)
+      ),
+    ],
+  ]
+
+  const picks: { item: QuotedSwapResult<T>; kinds: SwapPickKind[] }[] = []
+  for (const [kind, item] of winners) {
+    if (item === null) continue
+    const existing = picks.find((pick) => pick.item.serviceSlug === item.serviceSlug)
+    if (existing) existing.kinds.push(kind)
+    else picks.push({ item, kinds: [kind] })
+  }
+  return picks
+}
+
+export type SwapComparisonBasis = 'best' | 'market'
+
+// makeSwapComparison picks the percentage a row shows against the market rate,
+// or against the best quote when there is no market rate for the pair.
+export function makeSwapComparison(
+  quote: { marketSpreadPercent: number | null; spreadPercent: number | null },
+  basis: SwapComparisonBasis,
+  amountSide: SwapAmountSide
+): { percent: number; description: string } | null {
+  if (basis === 'market') {
+    if (quote.marketSpreadPercent === null) return null
+    return {
+      percent: quote.marketSpreadPercent,
+      description: describeMarketComparison(quote.marketSpreadPercent),
     }
   }
-  return best?.serviceSlug ?? null
+  if (quote.spreadPercent === null) return null
+  return {
+    percent: quote.spreadPercent,
+    description: describeBestComparison(quote.spreadPercent, amountSide, quote.spreadPercent === 0),
+  }
+}
+
+// makeSwapHref sends known services through /go so clickouts are counted.
+// Providers missing from our database fall back to the direct deep link.
+export function makeSwapHref(item: AggregatedResultWithService): string {
+  const { quote, service } = item
+  if (!quote) return '#'
+  const deepLinkHref = safeHttpUrl(quote.deepLinkUrl) ?? safeHttpUrl(service?.serviceUrls[0]) ?? '#'
+  if (!service || deepLinkHref === '#') return deepLinkHref
+  return buildGoHref({
+    slug: service.slug,
+    deepLinkUrl: deepLinkHref,
+    from: quote.currencyFrom,
+    to: quote.currencyTo,
+  })
 }
 
 /// makeActiveEventBadge reduces a service's active warnings to the single badge a

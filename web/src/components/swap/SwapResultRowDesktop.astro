@@ -8,13 +8,17 @@ import KycPolicyPanel from './KycPolicyPanel.astro'
 import { describeGuaranteeCoverage } from './swapResultUi'
 import SwapRowDesktopInner from './SwapRowDesktopInner.astro'
 
+import type { SwapComparisonBasis } from './swapResultUi'
 import type { AggregatedResultWithService } from '../../lib/exchange/aggregator'
+import type { O } from 'ts-toolbelt'
 
 type Props = {
-  item: AggregatedResultWithService
+  item: O.NonNullable<AggregatedResultWithService, 'quote'>
+  amount: string
   currencyFromLabel: string
   currencyToLabel: string
   amountSide: 'receive' | 'send'
+  comparisonBasis: SwapComparisonBasis
   isBest?: boolean
   isCurrent?: boolean
   /** Zebra shading. Overridden by best/current highlights. */
@@ -23,9 +27,11 @@ type Props = {
 
 const {
   item,
+  amount,
   currencyFromLabel,
   currencyToLabel,
   amountSide,
+  comparisonBasis,
   isBest = false,
   isCurrent = false,
   stripe = false,
@@ -66,11 +72,10 @@ const hasDetailsPanel =
 const rowWrapperClasses = cn(
   'col-span-full grid grid-cols-subgrid border-b border-l-2 border-night-700/40 transition-colors duration-200',
   stripe && 'bg-night-800/30',
-  quote !== null && isBest && 'border-l-green-500 bg-green-500/[0.03]',
-  quote !== null && !isBest && isCurrent && 'border-l-blue-500 bg-blue-500/[0.03]',
-  quote !== null && !isBest && !isCurrent && 'border-l-transparent hover:bg-night-800/60',
-  quote?.stale && 'opacity-80',
-  quote === null && 'border-l-transparent opacity-60 hover:bg-night-800/40'
+  isBest && 'border-l-green-500 bg-green-500/[0.03]',
+  !isBest && isCurrent && 'border-l-blue-500 bg-blue-500/[0.03]',
+  !isBest && !isCurrent && 'border-l-transparent hover:bg-night-800/60',
+  quote.stale && 'opacity-80'
 )
 const innerClasses = cn(
   'col-span-full grid grid-cols-subgrid items-center gap-x-5 px-3 py-2.5',
@@ -82,12 +87,14 @@ const innerClasses = cn(
   hasDetailsPanel && service ? (
     <>
       <details class={cn(rowWrapperClasses, 'group swap-row-expandable')}>
-        <summary class={innerClasses} title="Show KYC policy">
+        <summary class={innerClasses} title="Show KYC policy and details">
           <SwapRowDesktopInner
             item={item}
+            amount={amount}
             currencyFromLabel={currencyFromLabel}
             currencyToLabel={currencyToLabel}
             amountSide={amountSide}
+            comparisonBasis={comparisonBasis}
             isBest={isBest}
             showChevron
           />
@@ -98,7 +105,7 @@ const innerClasses = cn(
           serviceSlug={service.slug}
           kycPolicyMd={service.kycPolicyMd}
           kycAttributes={kycAttributes}
-          deepLinkUrl={quote?.deepLinkUrl ?? null}
+          deepLinkUrl={quote.deepLinkUrl}
           operatingSinceYear={operatingSinceYear}
           onionUrls={onionUrls}
           i2pUrls={i2pUrls}
@@ -115,9 +122,11 @@ const innerClasses = cn(
       <div class={innerClasses}>
         <SwapRowDesktopInner
           item={item}
+          amount={amount}
           currencyFromLabel={currencyFromLabel}
           currencyToLabel={currencyToLabel}
           amountSide={amountSide}
+          comparisonBasis={comparisonBasis}
           isBest={isBest}
           showChevron={false}
         />
