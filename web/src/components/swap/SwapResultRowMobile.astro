@@ -20,6 +20,7 @@ type Props = {
   amountSide: 'receive' | 'send'
   comparisonBasis: SwapComparisonBasis
   isBest?: boolean
+  isLeastKyc?: boolean
   isCurrent?: boolean
 }
 
@@ -31,6 +32,7 @@ const {
   amountSide,
   comparisonBasis,
   isBest = false,
+  isLeastKyc = false,
   isCurrent = false,
 } = Astro.props
 
@@ -91,6 +93,7 @@ const cardClasses = cn(
             amountSide={amountSide}
             comparisonBasis={comparisonBasis}
             isBest={isBest}
+            isLeastKyc={isLeastKyc}
             showChevron
           />
         </summary>
@@ -121,6 +124,7 @@ const cardClasses = cn(
           amountSide={amountSide}
           comparisonBasis={comparisonBasis}
           isBest={isBest}
+          isLeastKyc={isLeastKyc}
           showChevron={false}
         />
       </div>

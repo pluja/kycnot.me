@@ -4,7 +4,7 @@ import { test } from 'node:test'
 
 import {
   findBestRateServiceSlug,
-  findSwapPicks,
+  findLeastKycServiceSlugs,
   formatAlignedSwapAmounts,
   sortSwapResults,
 } from './swapResultUi'
@@ -118,40 +118,33 @@ const makeResult = (serviceSlug: string, overallScore: number, kycLevel: number,
   error: null,
 })
 
-test('findSwapPicks names a winner for rate, KYC and score', () => {
-  const picks = findSwapPicks(
-    [makeResult('fast', 50, 3, 10), makeResult('private', 60, 0, 9), makeResult('trusted', 90, 2, 8)],
-    'send'
-  )
-  assert.deepEqual(
-    picks.map((pick) => [pick.item.serviceSlug, pick.kinds]),
-    [
-      ['fast', ['best-rate']],
-      ['private', ['least-kyc']],
-      ['trusted', ['top-score']],
-    ]
-  )
-})
-
-test('findSwapPicks merges kinds won by one provider and breaks ties by rate', () => {
-  const picks = findSwapPicks(
-    [makeResult('slower', 90, 0, 9), makeResult('best', 90, 0, 10), makeResult('other', 40, 3, 8)],
-    'send'
-  )
-  assert.deepEqual(
-    picks.map((pick) => [pick.item.serviceSlug, pick.kinds]),
-    [['best', ['best-rate', 'least-kyc', 'top-score']]]
-  )
-})
-
-test('findSwapPicks skips results without a quote and needs two quotes', () => {
+test('findLeastKycServiceSlugs keeps the best-scored provider at the lowest level', () => {
   const unavailable = {
     serviceSlug: 'down',
     service: { overallScore: 99, kycLevel: 0 },
     quote: null,
     error: 'x',
   }
-  assert.deepEqual(findSwapPicks([makeResult('only', 50, 2, 10), unavailable], 'send'), [])
+  const slugs = findLeastKycServiceSlugs([
+    makeResult('shotgun', 90, 3, 10),
+    makeResult('never-low', 60, 1, 9),
+    makeResult('never-high', 80, 1, 8),
+    unavailable,
+  ])
+  assert.deepEqual([...slugs], ['never-high'])
+})
+
+test('findLeastKycServiceSlugs marks every provider tied on level and score', () => {
+  const slugs = findLeastKycServiceSlugs([
+    makeResult('a', 80, 1, 10),
+    makeResult('b', 80, 1, 9),
+    makeResult('c', 90, 3, 8),
+  ])
+  assert.deepEqual([...slugs], ['a', 'b'])
+})
+
+test('findLeastKycServiceSlugs is empty when every provider shares a level', () => {
+  assert.equal(findLeastKycServiceSlugs([makeResult('a', 50, 2, 10), makeResult('b', 60, 2, 9)]).size, 0)
 })
 
 test('formatAlignedSwapAmounts pads every amount to the same decimals', () => {

@@ -202,50 +202,22 @@ export function findBestRateServiceSlug<T extends SortableSwapResult>(
   )
 }
 
-export type SwapPickKind = 'best-rate' | 'least-kyc' | 'top-score'
+// findLeastKycServiceSlugs returns the providers with the lowest KYC level, narrowed
+// to the highest score among them. It is empty when every provider shares one KYC
+// level, since marking them all would single nobody out.
+export function findLeastKycServiceSlugs<T extends SortableSwapResult>(results: T[]): Set<string> {
+  const rated = withQuotes(results).flatMap((item) =>
+    item.service
+      ? [{ slug: item.serviceSlug, level: Number(item.service.kycLevel), score: item.service.overallScore }]
+      : []
+  )
+  const levels = rated.map((entry) => entry.level)
+  const lowestLevel = Math.min(...levels)
+  if (rated.length === 0 || levels.every((level) => level === lowestLevel)) return new Set()
 
-const MIN_QUOTES_FOR_PICKS = 2
-
-// findSwapPicks returns the best rate, least KYC and highest score quotes, merging
-// kinds when one provider wins several. Ties fall back to the better rate.
-export function findSwapPicks<T extends SortableSwapResult>(
-  results: T[],
-  amountSide: SwapAmountSide
-): { item: QuotedSwapResult<T>; kinds: SwapPickKind[] }[] {
-  const quoted = withQuotes(results)
-  if (quoted.length < MIN_QUOTES_FOR_PICKS) return []
-
-  const byRate = (left: QuotedSwapResult<T>, right: QuotedSwapResult<T>) =>
-    compareRates(left.quote, right.quote, amountSide)
-  const listed = quoted.filter((item) => item.service !== null)
-  const winners: [SwapPickKind, QuotedSwapResult<T> | null][] = [
-    ['best-rate', findFirstBest(quoted, byRate)],
-    [
-      'least-kyc',
-      findFirstBest(
-        listed,
-        (left, right) =>
-          Number(left.service?.kycLevel) - Number(right.service?.kycLevel) || byRate(left, right)
-      ),
-    ],
-    [
-      'top-score',
-      findFirstBest(
-        listed,
-        (left, right) =>
-          (right.service?.overallScore ?? 0) - (left.service?.overallScore ?? 0) || byRate(left, right)
-      ),
-    ],
-  ]
-
-  const picks: { item: QuotedSwapResult<T>; kinds: SwapPickKind[] }[] = []
-  for (const [kind, item] of winners) {
-    if (item === null) continue
-    const existing = picks.find((pick) => pick.item.serviceSlug === item.serviceSlug)
-    if (existing) existing.kinds.push(kind)
-    else picks.push({ item, kinds: [kind] })
-  }
-  return picks
+  const atLowestLevel = rated.filter((entry) => entry.level === lowestLevel)
+  const topScore = Math.max(...atLowestLevel.map((entry) => entry.score))
+  return new Set(atLowestLevel.filter((entry) => entry.score === topScore).map((entry) => entry.slug))
 }
 
 export type SwapComparisonBasis = 'best' | 'market'

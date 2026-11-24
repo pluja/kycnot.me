@@ -20,6 +20,7 @@ type Props = {
   amountSide: 'receive' | 'send'
   comparisonBasis: SwapComparisonBasis
   isBest?: boolean
+  isLeastKyc?: boolean
   isCurrent?: boolean
   /** Zebra shading. Overridden by best/current highlights. */
   stripe?: boolean
@@ -33,6 +34,7 @@ const {
   amountSide,
   comparisonBasis,
   isBest = false,
+  isLeastKyc = false,
   isCurrent = false,
   stripe = false,
 } = Astro.props
@@ -96,6 +98,7 @@ const innerClasses = cn(
             amountSide={amountSide}
             comparisonBasis={comparisonBasis}
             isBest={isBest}
+            isLeastKyc={isLeastKyc}
             showChevron
           />
         </summary>
@@ -128,6 +131,7 @@ const innerClasses = cn(
           amountSide={amountSide}
           comparisonBasis={comparisonBasis}
           isBest={isBest}
+          isLeastKyc={isLeastKyc}
           showChevron={false}
         />
       </div>

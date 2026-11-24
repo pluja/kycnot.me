@@ -4,10 +4,9 @@ import { Icon } from 'astro-icon/components'
 import { cn } from '../../lib/cn'
 import Tooltip from '../Tooltip.astro'
 
-import SwapPicks from './SwapPicks.astro'
 import SwapResultRowDesktop from './SwapResultRowDesktop.astro'
 import SwapResultRowMobile from './SwapResultRowMobile.astro'
-import { findBestRateServiceSlug, findSwapPicks, formatAlignedSwapAmounts } from './swapResultUi'
+import { findBestRateServiceSlug, findLeastKycServiceSlugs, formatAlignedSwapAmounts } from './swapResultUi'
 
 import type { SwapComparisonBasis } from './swapResultUi'
 import type { AggregatedResultWithService } from '../../lib/exchange/aggregator'
@@ -41,11 +40,10 @@ const quotes = result.filter(
 )
 const hasRows = quotes.length > 0
 const bestRateServiceSlug = findBestRateServiceSlug(quotes, amountSide)
-const picks = findSwapPicks(quotes, amountSide)
 const amountOf = (item: (typeof quotes)[number]) =>
   amountSide === 'send' ? item.quote.amountReceived : item.quote.amountFrom
 const rows = formatAlignedSwapAmounts(quotes, amountOf)
-const amountLabel = amountSide === 'send' ? currencyToLabel : currencyFromLabel
+const leastKycServiceSlugs = findLeastKycServiceSlugs(quotes)
 const comparisonBasis: SwapComparisonBasis = quotes.some((item) => item.quote.marketSpreadPercent !== null)
   ? 'market'
   : 'best'
@@ -68,8 +66,6 @@ const DESKTOP_GRID_COLS =
       </div>
     ) : (
       <>
-        <SwapPicks picks={picks} amountLabel={amountLabel} amountSide={amountSide} />
-
         <div class={cn('hidden items-center gap-x-5 sm:grid', DESKTOP_GRID_COLS)}>
           <div class="col-span-full grid grid-cols-subgrid items-center border-b border-night-700/40 px-3 py-2.5 text-[11px] font-semibold tracking-wider text-day-500 uppercase">
             <div>Provider</div>
@@ -102,6 +98,7 @@ const DESKTOP_GRID_COLS =
               amountSide={amountSide}
               comparisonBasis={comparisonBasis}
               isBest={item.serviceSlug === bestRateServiceSlug}
+              isLeastKyc={leastKycServiceSlugs.has(item.serviceSlug)}
               isCurrent={highlightSlug !== undefined && item.serviceSlug === highlightSlug}
               stripe={i % 2 === 1}
             />
@@ -118,6 +115,7 @@ const DESKTOP_GRID_COLS =
               amountSide={amountSide}
               comparisonBasis={comparisonBasis}
               isBest={item.serviceSlug === bestRateServiceSlug}
+              isLeastKyc={leastKycServiceSlugs.has(item.serviceSlug)}
               isCurrent={highlightSlug !== undefined && item.serviceSlug === highlightSlug}
             />
           ))}

@@ -23,11 +23,21 @@ type Props = {
   amountSide: 'receive' | 'send'
   comparisonBasis: SwapComparisonBasis
   isBest: boolean
+  isLeastKyc: boolean
   showChevron: boolean
 }
 
-const { item, amount, currencyFromLabel, currencyToLabel, amountSide, comparisonBasis, isBest, showChevron } =
-  Astro.props
+const {
+  item,
+  amount,
+  currencyFromLabel,
+  currencyToLabel,
+  amountSide,
+  comparisonBasis,
+  isBest,
+  isLeastKyc,
+  showChevron,
+} = Astro.props
 
 const { service, serviceSlug, quote } = item
 const kycInfo = service ? getKycLevelInfo(String(service.kycLevel)) : null
@@ -109,7 +119,15 @@ const guaranteeCoverage = describeGuaranteeCoverage(quote)
           </span>
         )
       }
-      {kycInfo && <SwapKycBadge kycInfo={kycInfo} kycSuffix={false} class="min-w-0" />}
+      {
+        isLeastKyc && (
+          <>
+            <Icon name="ri:spy-line" class="-mr-0.5 size-3.5 shrink-0 text-sky-400" aria-hidden="true" />
+            <span class="sr-only">Least KYC:</span>
+          </>
+        )
+      }
+      {kycInfo && <SwapKycBadge kycInfo={kycInfo} kycSuffix={false} class="min-w-0 shrink-0" />}
       <SwapQuoteComparison quote={quote} basis={comparisonBasis} amountSide={amountSide} class="ml-0.5" />
     </div>
   </div>

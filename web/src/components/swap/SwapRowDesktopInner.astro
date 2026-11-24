@@ -24,11 +24,21 @@ type Props = {
   amountSide: 'receive' | 'send'
   comparisonBasis: SwapComparisonBasis
   isBest: boolean
+  isLeastKyc: boolean
   showChevron: boolean
 }
 
-const { item, amount, currencyFromLabel, currencyToLabel, amountSide, comparisonBasis, isBest, showChevron } =
-  Astro.props
+const {
+  item,
+  amount,
+  currencyFromLabel,
+  currencyToLabel,
+  amountSide,
+  comparisonBasis,
+  isBest,
+  isLeastKyc,
+  showChevron,
+} = Astro.props
 
 const { service, serviceSlug, quote } = item
 const kycInfo = service ? getKycLevelInfo(String(service.kycLevel)) : null
@@ -74,9 +84,21 @@ const guaranteeCoverage = describeGuaranteeCoverage(quote)
 <div class="text-center">
   {
     kycInfo && (
-      <Tooltip text={kycInfo.description || kycInfo.name} position="top">
-        <SwapKycBadge kycInfo={kycInfo} kycSuffix={false} />
-      </Tooltip>
+      <span class="relative inline-flex items-center whitespace-nowrap">
+        {isLeastKyc && (
+          <Tooltip
+            text="Least KYC among these quotes, and the best scored of those"
+            position="top"
+            class="absolute right-full mr-1"
+          >
+            <Icon name="ri:spy-line" class="size-3.5 text-sky-400" aria-hidden="true" />
+            <span class="sr-only">Least KYC:</span>
+          </Tooltip>
+        )}
+        <Tooltip text={kycInfo.description || kycInfo.name} position="top">
+          <SwapKycBadge kycInfo={kycInfo} kycSuffix={false} />
+        </Tooltip>
+      </span>
     )
   }
 </div>
