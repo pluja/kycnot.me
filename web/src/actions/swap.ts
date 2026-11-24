@@ -1,10 +1,7 @@
 import { z } from 'astro:content'
 
 import { defineProtectedAction } from '../lib/defineProtectedAction'
-import {
-  getAggregatedQuotesWithServices,
-  type AggregatedResultWithService,
-} from '../lib/exchange/aggregator'
+import { getAggregatedQuotesWithServices, type AggregatedResultWithService } from '../lib/exchange/aggregator'
 import { bump } from '../lib/stats'
 
 const REQUEST_MAX_WAIT_MS = 6_000
@@ -24,6 +21,8 @@ const inputSchema = z.object({
   approvedOnly: formNullish(z.string().optional()).transform(
     (value) => value === 'true' || value === 'on' || value === '1'
   ),
+  // trigger is 'auto' when the page fetched quotes on the visitor's first interaction.
+  trigger: formNullish(z.enum(['auto']).optional()),
 })
 
 export type SwapQuoteInput = z.infer<typeof inputSchema>
@@ -54,17 +53,23 @@ export const swapActions = {
         aggregatorUnavailable = true
         const e = error as { code?: unknown; details?: unknown; message?: unknown } | null
         if (e && typeof e.code === 'number') {
-          console.error(`[swap] aggregator unavailable: gRPC code=${e.code} ${e.details ?? e.message ?? ''}`)
+          console.error(
+            '[swap] aggregator unavailable: gRPC code=%d %s',
+            e.code,
+            e.details ?? e.message ?? ''
+          )
         } else {
           console.error('[swap] aggregator unavailable', error)
         }
       }
 
-      void bump({
-        kind: 'swap.quote-fetched',
-        fromCurrency: input.from,
-        toCurrency: input.to,
-      }).catch(() => null)
+      if (input.trigger !== 'auto') {
+        void bump({
+          kind: 'swap.quote-fetched',
+          fromCurrency: input.from,
+          toCurrency: input.to,
+        }).catch(() => null)
+      }
 
       return {
         input: cleanedInput,

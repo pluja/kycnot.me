@@ -5,9 +5,11 @@
 let wired = false
 
 document.addEventListener('astro:page-load', () => {
-  if (wired) return
-  wired = true
-  wireDelegated()
+  if (!wired) {
+    wired = true
+    wireDelegated()
+  }
+  armAutoload()
 })
 
 function wireDelegated() {
@@ -19,7 +21,56 @@ function wireDelegated() {
   document.addEventListener('input', onInput)
   // <details>.toggle does not bubble; capture phase still reaches it.
   document.addEventListener('toggle', onToggle, true)
+  document.addEventListener('htmx:afterSettle', syncFormWithResults)
 }
+
+// Quotes load on the visitor's first interaction, never on page load alone:
+// crawlers render the landing page without input, so they never reach the aggregator.
+const INTERACTION_EVENTS = ['pointermove', 'pointerdown', 'keydown', 'touchstart', 'wheel'] as const
+let autoloadController: AbortController | null = null
+
+function armAutoload() {
+  autoloadController?.abort()
+  if (!document.querySelector('[data-swap-awaiting-quotes]')) return
+  const controller = new AbortController()
+  autoloadController = controller
+  const onFirstInteraction = () => {
+    controller.abort()
+    if (document.querySelector('[data-swap-awaiting-quotes]')) submitAutoload()
+  }
+  for (const type of INTERACTION_EVENTS) {
+    document.addEventListener(type, onFirstInteraction, { passive: true, signal: controller.signal })
+  }
+}
+
+function submitAutoload() {
+  const form = document.getElementById('swap-form')
+  const trigger = form?.querySelector<HTMLInputElement>('[data-swap-trigger]')
+  if (!(form instanceof HTMLFormElement) || !trigger) return
+  // HTMX reads the form synchronously inside the submit event, so the flag
+  // only rides along on this one request.
+  trigger.value = 'auto'
+  form.requestSubmit()
+  trigger.value = ''
+}
+
+// The form sits outside the swapped results, so the estimate placeholder and
+// the shareable URL are read from the fresh results container after each swap.
+function syncFormWithResults() {
+  const results = document.getElementById('swap-results')
+  if (!results) return
+  const { swapEstimateSide, swapEstimate, swapShareUrl } = results.dataset
+  for (const [side, inputId] of Object.entries(AMOUNT_INPUT_IDS)) {
+    const input = document.getElementById(inputId)
+    if (!(input instanceof HTMLInputElement)) continue
+    input.placeholder = side === swapEstimateSide && swapEstimate ? swapEstimate : '0.00'
+  }
+  if (swapShareUrl && swapShareUrl !== window.location.pathname + window.location.search) {
+    history.replaceState(history.state, '', swapShareUrl)
+  }
+}
+
+const AMOUNT_INPUT_IDS = { send: 'swap-send', receive: 'swap-receive' } as const
 
 function onClick(event: MouseEvent) {
   const target = event.target
@@ -54,7 +105,7 @@ function onKeydown(event: KeyboardEvent) {
   const target = event.target
   if (!(target instanceof Element)) return
   const root = target.closest<HTMLDetailsElement>('details[data-swap-select]')
-  if (!root || !root.open) return
+  if (!root?.open) return
   const search = root.querySelector<HTMLInputElement>('[data-swap-select-search]')
 
   if (event.key === 'Escape') {
@@ -143,17 +194,11 @@ function handleFlip(flip: HTMLAnchorElement) {
 function setSelected(name: 'from' | 'to', value: string, opts?: { silent?: boolean }) {
   const root = document.getElementById(`swap-currency-${name}`)
   if (!(root instanceof HTMLDetailsElement)) return
-  const option = root.querySelector<HTMLAnchorElement>(
-    `[data-swap-option-value="${CSS.escape(value)}"]`
-  )
+  const option = root.querySelector<HTMLAnchorElement>(`[data-swap-option-value="${CSS.escape(value)}"]`)
   if (option) selectOption(root, option, opts)
 }
 
-function selectOption(
-  root: HTMLDetailsElement,
-  option: HTMLAnchorElement,
-  opts?: { silent?: boolean }
-) {
+function selectOption(root: HTMLDetailsElement, option: HTMLAnchorElement, opts?: { silent?: boolean }) {
   const value = option.dataset.swapOptionValue ?? ''
   const code = option.dataset.swapOptionCode ?? ''
   const network = option.dataset.swapOptionNetwork ?? ''
@@ -217,12 +262,8 @@ function triggerFormSubmit() {
 }
 
 function pushPairUrl() {
-  const fromInput = document.querySelector<HTMLInputElement>(
-    '#swap-currency-from [data-swap-select-input]'
-  )
-  const toInput = document.querySelector<HTMLInputElement>(
-    '#swap-currency-to [data-swap-select-input]'
-  )
+  const fromInput = document.querySelector<HTMLInputElement>('#swap-currency-from [data-swap-select-input]')
+  const toInput = document.querySelector<HTMLInputElement>('#swap-currency-to [data-swap-select-input]')
   const sendInput = document.querySelector<HTMLInputElement>('#swap-send')
   const receiveInput = document.querySelector<HTMLInputElement>('#swap-receive')
   const from = fromInput?.value
@@ -249,12 +290,10 @@ function pushPairUrl() {
 }
 
 function visibleOptions(root: HTMLElement): HTMLAnchorElement[] {
-  return Array.from(
-    root.querySelectorAll<HTMLAnchorElement>('[data-swap-select-option]:not([hidden])')
-  )
+  return Array.from(root.querySelectorAll<HTMLAnchorElement>('[data-swap-select-option]:not([hidden])'))
 }
 
-function moveFocus(root: HTMLDetailsElement, direction: 1 | -1) {
+function moveFocus(root: HTMLDetailsElement, direction: -1 | 1) {
   const options = visibleOptions(root)
   if (options.length === 0) return
   const active = document.activeElement as HTMLElement | null
@@ -273,9 +312,7 @@ function moveFocus(root: HTMLDetailsElement, direction: 1 | -1) {
 
 function scrollSelectedIntoView(root: HTMLElement, list: HTMLElement | null) {
   if (!list) return
-  const selected = root.querySelector<HTMLAnchorElement>(
-    '[data-swap-select-option][aria-current="true"]'
-  )
+  const selected = root.querySelector<HTMLAnchorElement>('[data-swap-select-option][aria-current="true"]')
   if (!selected) {
     list.scrollTop = 0
     return

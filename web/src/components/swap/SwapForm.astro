@@ -1,6 +1,6 @@
 ---
-import { actions } from 'astro:actions'
 import { Icon } from 'astro-icon/components'
+import { actions } from 'astro:actions'
 
 import { cn } from '../../lib/cn'
 import { buildSwapUrl, SWAP_OOB_TARGETS } from '../../lib/exchange/swapUrls'
@@ -16,9 +16,13 @@ type Props = HTMLAttributes<'form'> & {
   currencies: SwapCurrencies
   resultsId: string
   flipSendAmount?: number
+  /** Best quote for the side the visitor is not driving, shown as that input's placeholder. */
+  estimate?: { side: 'receive' | 'send'; label: string } | null
 }
 
-const { input, currencies, resultsId, flipSendAmount, class: className, ...htmlProps } = Astro.props
+const { input, currencies, resultsId, flipSendAmount, estimate, class: className, ...htmlProps } = Astro.props
+
+const placeholderFor = (side: 'receive' | 'send') => (estimate?.side === side ? estimate.label : '0.00')
 
 const swapHref = buildSwapUrl(input.to, input.from, {
   sendAmount: flipSendAmount,
@@ -56,10 +60,9 @@ const labelClass = 'text-[10px] font-semibold tracking-[0.2em] text-day-500 uppe
     name="approvedOnly"
     value={input.approvedOnly ? 'true' : 'false'}
   />
+  <input type="hidden" name="trigger" value="" data-swap-trigger />
 
-  <div
-    class="rounded-xl border border-night-700 bg-night-800 shadow-sm"
-  >
+  <div class="rounded-xl border border-night-700 bg-night-800 shadow-sm">
     <div class="px-3 py-2.5">
       <label for="swap-send" class={cn(labelClass, 'mb-1 block')}>You send</label>
       <div class="flex items-center gap-3">
@@ -68,7 +71,7 @@ const labelClass = 'text-[10px] font-semibold tracking-[0.2em] text-day-500 uppe
           id="swap-send"
           name="sendAmount"
           value={input.sendAmount}
-          placeholder="0.00"
+          placeholder={placeholderFor('send')}
           step="any"
           min="0"
           inputmode="decimal"
@@ -105,7 +108,7 @@ const labelClass = 'text-[10px] font-semibold tracking-[0.2em] text-day-500 uppe
           id="swap-receive"
           name="receiveAmount"
           value={input.receiveAmount}
-          placeholder="0.00"
+          placeholder={placeholderFor('receive')}
           step="any"
           min="0"
           inputmode="decimal"
