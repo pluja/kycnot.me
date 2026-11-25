@@ -1,0 +1,251 @@
+---
+import { Icon } from 'astro-icon/components'
+import { sortBy } from 'lodash-es'
+
+import { getAttributeTypeInfo } from '../../constants/attributeTypes'
+import { cn } from '../../lib/cn'
+import { safeHttpUrl } from '../../lib/exchange/safeUrl'
+import { stripMarkdown } from '../../lib/strings'
+import Markdown from '../Markdown.astro'
+import Tooltip from '../Tooltip.astro'
+
+import type { getVerificationStatusInfo } from '../../constants/verificationStatus'
+import type { EventDisplay } from '../../lib/eventKind'
+import type { AttributeType } from '@prisma/client'
+
+type KycAttribute = {
+  id: number
+  type: AttributeType
+  title: string
+  description: string
+  /** What applies to this provider in particular, when an editor wrote it. */
+  note: string | null
+}
+
+type ActiveEvent = {
+  id: number
+  title: string
+  display: EventDisplay
+}
+
+type Props = {
+  serviceSlug: string
+  serviceName: string
+  kycPolicyMd: string | null
+  kycAttributes: KycAttribute[]
+  deepLinkUrl: string | null
+  operatingSinceYear: number | null
+  onionUrls: string[]
+  i2pUrls: string[]
+  /** Active warnings other than the primary one. */
+  otherEvents: ActiveEvent[]
+  registrationCountry: { name: string; flag: string } | null
+  registeredCompanyName: string | null
+  verificationInfo: ReturnType<typeof getVerificationStatusInfo> | null
+}
+
+const {
+  serviceSlug,
+  serviceName,
+  kycPolicyMd,
+  kycAttributes,
+  deepLinkUrl,
+  operatingSinceYear,
+  onionUrls,
+  i2pUrls,
+  otherEvents,
+  registrationCountry,
+  registeredCompanyName,
+  verificationInfo,
+} = Astro.props
+
+// Problems come first: they are what decides whether a provider is worth the risk.
+const attributes = sortBy(
+  kycAttributes.map((attribute) => ({
+    ...attribute,
+    typeInfo: getAttributeTypeInfo(attribute.type),
+    summary: describeAttribute(attribute),
+  })),
+  (attribute) => attribute.typeInfo.order
+)
+
+// describeAttribute prefers the note about this provider over the attribute's general
+// description, which can be several paragraphs long.
+function describeAttribute(attribute: KycAttribute): string {
+  const note = attribute.note?.trim()
+  if (note) return note
+  return stripMarkdown(attribute.description.split('\n')[0] ?? '')
+}
+
+const torUrl = safeHttpUrl(onionUrls[0])
+const torSwapUrl = torUrl ? buildOverlaySwapUrl(torUrl, deepLinkUrl) : null
+const i2pUrl = safeHttpUrl(i2pUrls[0])
+const serviceUrl = `/service/${encodeURIComponent(serviceSlug)}`
+
+// buildOverlaySwapUrl opens the same swap on the provider's Tor mirror when the quote
+// carries a deep link, and the mirror's home page otherwise.
+function buildOverlaySwapUrl(overlayUrl: string, sourceUrl: string | null): string {
+  if (!sourceUrl || sourceUrl === '#') return overlayUrl
+  try {
+    const overlay = new URL(overlayUrl)
+    const source = new URL(sourceUrl)
+    overlay.pathname = source.pathname
+    overlay.search = source.search
+    overlay.hash = source.hash
+    return overlay.toString()
+  } catch {
+    return overlayUrl
+  }
+}
+
+const headingClass = 'mb-2.5 text-[11px] font-semibold tracking-wider text-day-500 uppercase'
+const factLabelClass = 'text-day-500'
+const accessLinkClass =
+  'inline-flex items-center gap-1 rounded-md border border-night-500 px-2 py-0.5 text-day-200 transition-colors hover:border-day-500/50 hover:text-white'
+---
+
+<div class="grid gap-x-6 gap-y-4 @3xl:grid-cols-[minmax(0,1fr)_17rem]">
+  <section>
+    <h3 class={headingClass}>What to expect</h3>
+    {
+      kycPolicyMd && (
+        <div class="prose prose-sm mb-2 max-w-none text-pretty text-day-300 prose-invert prose-p:my-1 prose-p:text-[13px] prose-p:leading-relaxed prose-p:first:mt-0 prose-p:last:mb-0 prose-strong:text-day-100">
+          <Markdown content={kycPolicyMd} />
+        </div>
+      )
+    }
+    {
+      attributes.length > 0 ? (
+        <ul class="-mx-2 space-y-0.5">
+          {attributes.map((attribute) => (
+            <li>
+              <details class="group/attribute rounded-md open:bg-night-800/60">
+                <summary class="flex cursor-pointer list-none items-start gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-night-800/60 [&::-webkit-details-marker]:hidden">
+                  <Icon
+                    name={attribute.typeInfo.icon}
+                    class={cn('mt-0.5 size-4 shrink-0', attribute.typeInfo.classNames.icon)}
+                    aria-label={attribute.typeInfo.label}
+                  />
+                  <span class="min-w-0 flex-1 text-sm text-day-100">{attribute.title}</span>
+                  <Icon
+                    name="ri:arrow-down-s-line"
+                    class="mt-0.5 size-4 shrink-0 text-day-500 transition-[rotate] group-open/attribute:rotate-180"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <p class="px-2 pb-2 pl-8.5 text-xs text-pretty text-day-400">{attribute.summary}</p>
+              </details>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        !kycPolicyMd && (
+          <p class="text-sm text-day-400">We have no KYC details on record for this provider.</p>
+        )
+      )
+    }
+  </section>
+
+  <aside class="self-start rounded-lg bg-night-800/70 p-4">
+    <h3 class={headingClass}>About {serviceName}</h3>
+    <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-xs">
+      {
+        verificationInfo && (
+          <>
+            <dt class={factLabelClass}>Status</dt>
+            <dd>
+              <Tooltip
+                text={verificationInfo.description}
+                position="top"
+                class="inline-flex items-center gap-1 font-medium text-day-100"
+              >
+                <Icon
+                  name={verificationInfo.icon}
+                  class={cn('size-3.5 shrink-0', verificationInfo.classNames.icon)}
+                  aria-hidden="true"
+                />
+                {verificationInfo.label}
+              </Tooltip>
+            </dd>
+          </>
+        )
+      }
+      {
+        operatingSinceYear !== null && (
+          <>
+            <dt class={factLabelClass}>Since</dt>
+            <dd class="text-day-200 tabular-nums">{operatingSinceYear}</dd>
+          </>
+        )
+      }
+      {
+        registrationCountry && (
+          <>
+            <dt class={factLabelClass}>Registered</dt>
+            <dd class="text-day-200">
+              <span aria-hidden="true">{registrationCountry.flag}</span> {registrationCountry.name}
+              {registeredCompanyName && <span class="block text-day-400">{registeredCompanyName}</span>}
+            </dd>
+          </>
+        )
+      }
+      {
+        (torSwapUrl ?? i2pUrl) && (
+          <>
+            <dt class={factLabelClass}>Access</dt>
+            <dd class="flex flex-wrap gap-1.5">
+              {torSwapUrl && (
+                <a href={torSwapUrl} target="_blank" rel="noopener" class={accessLinkClass}>
+                  <Icon name="ri:shield-keyhole-line" class="size-3.5 text-purple-300" aria-hidden="true" />
+                  Tor
+                </a>
+              )}
+              {i2pUrl && (
+                <a href={i2pUrl} target="_blank" rel="noopener" class={accessLinkClass}>
+                  <Icon name="ri:shield-keyhole-line" class="size-3.5 text-blue-300" aria-hidden="true" />
+                  I2P
+                </a>
+              )}
+            </dd>
+          </>
+        )
+      }
+      {
+        otherEvents.length > 0 && (
+          <>
+            <dt class={factLabelClass}>Alerts</dt>
+            <dd>
+              <ul class="space-y-1">
+                {otherEvents.map((event) => (
+                  <li>
+                    <a
+                      href={`${serviceUrl}#events`}
+                      target="_blank"
+                      rel="noopener"
+                      class={cn(
+                        'inline-flex items-start gap-1 hover:underline',
+                        event.display.color === 'red' ? 'text-red-300' : 'text-amber-300'
+                      )}
+                    >
+                      <Icon name={event.display.icon} class="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                      <span>
+                        <span class="font-semibold">{event.display.label}:</span> {event.title}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </>
+        )
+      }
+    </dl>
+    <a
+      href={serviceUrl}
+      class="mt-4 inline-flex items-center gap-1 text-xs font-medium text-green-300 hover:text-green-200"
+    >
+      Full review
+      <Icon name="ri:arrow-right-line" class="size-3.5" aria-hidden="true" />
+    </a>
+  </aside>
+</div>

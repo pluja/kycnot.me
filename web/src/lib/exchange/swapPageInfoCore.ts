@@ -175,7 +175,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
   {
     id: SWAP_FAQ_GUARANTEE_ID,
     q: 'What is the guarantee shown on some providers?',
-    a: 'Some providers are covered by a guarantee made possible through our partnership with [OrangeFren](/service/orangefren). On the results page, those providers are marked with a shield icon next to their name. This is **not** blanket insurance for every bad outcome. It is only meant for cases where a covered exchange violates its own stated policies to the detriment of our user.',
+    a: 'Some providers are covered by a guarantee made possible through our partnership with [OrangeFren](/service/orangefren). On the results page, those providers show a shield, with how much of your swap is covered when the pair includes Bitcoin. This is **not** blanket insurance for every bad outcome. It is only meant for cases where a covered exchange violates its own stated policies to the detriment of our user.',
   },
   {
     q: 'When am I eligible for the guarantee?',

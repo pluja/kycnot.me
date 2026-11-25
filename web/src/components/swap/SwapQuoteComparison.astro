@@ -3,30 +3,24 @@ import { cn } from '../../lib/cn'
 import { spreadColorClass } from '../../lib/exchange/spreadStyle'
 import Tooltip from '../Tooltip.astro'
 
-import { formatSwapPercent, makeSwapComparison } from './swapResultUi'
-
-import type { SwapAmountSide, SwapComparisonBasis } from './swapResultUi'
+import type { compareSwapAmounts } from './swapResultUi'
 
 type Props = {
-  quote: { marketSpreadPercent: number | null; spreadPercent: number | null }
-  basis: SwapComparisonBasis
-  amountSide: SwapAmountSide
-  class?: string
+  comparison: ReturnType<typeof compareSwapAmounts> | null
+  /** Short reference name shown on narrow layouts, where there is no column header. */
+  referenceLabel: string
 }
 
-const { quote, basis, amountSide, class: className } = Astro.props
-const comparison = makeSwapComparison(quote, basis, amountSide)
+const { comparison, referenceLabel } = Astro.props
 ---
 
 {
-  comparison ? (
-    <Tooltip text={comparison.description} position="top" class={className}>
-      <span class={cn('font-mono text-xs tabular-nums', spreadColorClass(comparison.percent))}>
-        {formatSwapPercent(comparison.percent)}
+  comparison && (
+    <Tooltip text={comparison.description} position="top" class="whitespace-nowrap text-day-500">
+      <span class={cn('font-mono tabular-nums', spreadColorClass(comparison.shortfall))}>
+        {comparison.label}
       </span>
-      <span class="sr-only">{comparison.description}</span>
+      <span class="ml-1 @4xl:sr-only">vs {referenceLabel}</span>
     </Tooltip>
-  ) : (
-    <span class={cn('text-day-700', className)}>-</span>
   )
 }

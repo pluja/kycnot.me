@@ -1,0 +1,56 @@
+---
+import { Icon } from 'astro-icon/components'
+
+import { cn } from '../../lib/cn'
+import MyPicture from '../MyPicture.astro'
+import Tooltip from '../Tooltip.astro'
+
+import type { getVerificationStatusInfo } from '../../constants/verificationStatus'
+
+type Props = {
+  serviceSlug: string
+  name: string
+  imageUrl: string | null
+  verificationInfo: ReturnType<typeof getVerificationStatusInfo> | null
+  class?: string
+}
+
+const { serviceSlug, name, imageUrl, verificationInfo, class: className } = Astro.props
+
+const statusLabel = verificationInfo?.reviewed ? verificationInfo.labelShort : verificationInfo?.scopeLabel
+---
+
+<div class={cn('flex min-w-0 items-center gap-2 @4xl:gap-2.5', className)}>
+  <MyPicture
+    src={imageUrl}
+    fallback="service"
+    alt=""
+    class="size-8 shrink-0 rounded-md object-contain"
+    width={32}
+    height={32}
+  />
+  <div class="min-w-0">
+    <a
+      href={`/service/${encodeURIComponent(serviceSlug)}`}
+      class="block font-title text-sm leading-5 font-semibold wrap-anywhere text-white hover:text-green-400 @4xl:text-[15px]"
+    >
+      {name}
+    </a>
+    {
+      verificationInfo && (
+        <Tooltip
+          text={`${verificationInfo.label}: ${verificationInfo.description}`}
+          position="top"
+          class="flex items-center gap-1 text-xs text-day-400"
+        >
+          <Icon
+            name={verificationInfo.icon}
+            class={cn('size-3.5 shrink-0', verificationInfo.classNames.icon)}
+            aria-hidden="true"
+          />
+          {statusLabel}
+        </Tooltip>
+      )
+    }
+  </div>
+</div>

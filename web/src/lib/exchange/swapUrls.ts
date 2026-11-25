@@ -1,5 +1,5 @@
 export const SWAP_OOB_TARGETS =
-  '#swap-page-heading,#swap-currency-from,#swap-currency-to,#swap-popular-pairs,#swap-flip,#swap-sort-state,#swap-approved-only-state'
+  '#swap-page-heading,#swap-currency-from,#swap-currency-to,#swap-popular-pairs,#swap-flip,#swap-sort-state,#swap-approved-only-state,#swap-market-send,#swap-market-receive'
 
 export const SWAP_RESULTS_TARGET = '#swap-results'
 

@@ -77,15 +77,13 @@ const displayServiceSelect = {
   attributes: {
     where: { attribute: { is: { category: AttributeCategory.KYC } } },
     select: {
+      note: true,
       attribute: {
         select: {
           id: true,
-          slug: true,
           type: true,
           title: true,
           description: true,
-          privacyPoints: true,
-          trustPoints: true,
         },
       },
     },

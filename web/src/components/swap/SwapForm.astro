@@ -6,6 +6,7 @@ import { cn } from '../../lib/cn'
 import { buildSwapUrl, SWAP_OOB_TARGETS } from '../../lib/exchange/swapUrls'
 
 import SwapCurrencySelect from './SwapCurrencySelect.astro'
+import SwapMarketHint from './SwapMarketHint.astro'
 
 import type { SwapFormInput } from '../../components/swap/SwapFormAndResults.astro'
 import type { SwapCurrencies } from '../../lib/exchange/swapCurrencies'
@@ -18,9 +19,20 @@ type Props = HTMLAttributes<'form'> & {
   flipSendAmount?: number
   /** Best quote for the side the visitor is not driving, shown as that input's placeholder. */
   estimate?: { side: 'receive' | 'send'; label: string } | null
+  /** Market amount for the same side as the estimate, shown under that input. */
+  market?: { side: 'receive' | 'send'; amount: string; rateLabel: string } | null
 }
 
-const { input, currencies, resultsId, flipSendAmount, estimate, class: className, ...htmlProps } = Astro.props
+const {
+  input,
+  currencies,
+  resultsId,
+  flipSendAmount,
+  estimate,
+  market,
+  class: className,
+  ...htmlProps
+} = Astro.props
 
 const placeholderFor = (side: 'receive' | 'send') => (estimate?.side === side ? estimate.label : '0.00')
 
@@ -80,6 +92,7 @@ const labelClass = 'text-[10px] font-semibold tracking-[0.2em] text-day-500 uppe
           inputmode="decimal"
           class={inputClass}
         />
+        <SwapMarketHint id="swap-market-send" market={market?.side === 'send' ? market : null} />
       </div>
       <SwapCurrencySelect
         name="from"
@@ -118,6 +131,7 @@ const labelClass = 'text-[10px] font-semibold tracking-[0.2em] text-day-500 uppe
           inputmode="decimal"
           class={inputClass}
         />
+        <SwapMarketHint id="swap-market-receive" market={market?.side === 'receive' ? market : null} />
       </div>
       <SwapCurrencySelect
         name="to"

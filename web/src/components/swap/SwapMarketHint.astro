@@ -1,0 +1,21 @@
+---
+import Tooltip from '../Tooltip.astro'
+
+type Props = {
+  /** Always rendered, so a fresh quote can swap it in place. */
+  id: string
+  market: { amount: string; rateLabel: string } | null
+}
+
+const { id, market } = Astro.props
+---
+
+<p id={id} class="mt-1 min-h-4 text-xs leading-4 whitespace-nowrap text-day-500">
+  {
+    market && (
+      <Tooltip text={`${market.rateLabel}, from CoinPaprika`} position="bottom" class="cursor-help">
+        Market <span class="font-mono text-day-300 tabular-nums">{market.amount}</span>
+      </Tooltip>
+    )
+  }
+</p>

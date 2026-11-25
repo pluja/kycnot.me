@@ -1,8 +1,6 @@
-import { getEventDisplay, pickPrimaryEvent } from '../../lib/eventKind'
 import { safeHttpUrl } from '../../lib/exchange/safeUrl'
 import { buildGoHref } from '../../lib/goLink'
 
-import type { DisplayableEvent, EventDisplay } from '../../lib/eventKind'
 import type { AggregatedResultWithService } from '../../lib/exchange/aggregator'
 
 export type SwapAmountSide = 'receive' | 'send'
@@ -49,19 +47,15 @@ function countFractionDigits(value: number): number {
   return parts.find((part) => part.type === 'fraction')?.value.length ?? 0
 }
 
-// formatAlignedSwapAmounts gives every amount the same number of decimals so the digits line up.
-export function formatAlignedSwapAmounts<T>(
-  items: T[],
-  amountOf: (item: T) => number
-): { item: T; amount: string }[] {
-  const fractionDigits = Math.max(0, ...items.map((item) => countFractionDigits(amountOf(item))))
-  return items.map((item) => ({
-    item,
-    amount: amountOf(item).toLocaleString(undefined, {
+// makeAlignedAmountFormatter formats amounts with the decimals the most precise one
+// needs, so every amount in a column lines up digit for digit.
+export function makeAlignedAmountFormatter(amounts: number[]): (amount: number) => string {
+  const fractionDigits = Math.max(0, ...amounts.map(countFractionDigits))
+  return (amount) =>
+    amount.toLocaleString(undefined, {
       minimumFractionDigits: fractionDigits,
       maximumFractionDigits: fractionDigits,
-    }),
-  }))
+    })
 }
 
 export function formatSwapRate(value: number): string {
@@ -72,28 +66,11 @@ export function formatDisplayAmount(value: number, approximate = false): string 
   return `${approximate ? '~' : ''}${formatSwapAmount(value)}`
 }
 
+// formatSwapPercent uses a real minus sign so it is as wide as the plus in a monospace column.
 export function formatSwapPercent(value: number): string {
-  return `${value > 0 ? '+' : ''}${value.toFixed(2)}%`
-}
-
-export function describeBestComparison(
-  percent: number | null | undefined,
-  amountSide: SwapAmountSide,
-  isBest: boolean
-): string {
-  if (isBest || percent == null) {
-    return amountSide === 'send' ? 'Most received' : 'Cheapest quote'
-  }
-
-  return amountSide === 'send'
-    ? `${percent.toFixed(2)}% less than best`
-    : `${percent.toFixed(2)}% more than cheapest`
-}
-
-export function describeMarketComparison(percent: number): string {
-  if (percent < 0) return `${Math.abs(percent).toFixed(2)}% better than market`
-  if (percent > 0) return `${percent.toFixed(2)}% worse than market`
-  return 'At market rate'
+  const rounded = Number(value.toFixed(2))
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : ''
+  return `${sign}${Math.abs(rounded).toFixed(2)}%`
 }
 
 export function describeSortOrder(
@@ -106,9 +83,11 @@ export function describeSortOrder(
     : `Sorted by the lowest ${currencyFromCode} required for the same ${currencyToCode} amount.`
 }
 
+const GUARANTEE_TERMS = 'if this provider breaks its own stated policies'
+
 export function describeGuaranteeCoverage(
   quote: QuoteGuaranteeInfo | null | undefined
-): { summaryLabel: string; tooltipLabel: string } | null {
+): { percent: number | null; tooltip: string } | null {
   if (quote?.orangefrenGuarantee == null || quote.orangefrenGuarantee <= 0) return null
 
   const fromBase = quote.currencyFrom.split('@')[0]?.toLowerCase() ?? ''
@@ -123,15 +102,15 @@ export function describeGuaranteeCoverage(
 
   if (coveredPercent == null || !Number.isFinite(coveredPercent)) {
     return {
-      summaryLabel: 'Guarantee Available',
-      tooltipLabel: 'Guarantee Available',
+      percent: null,
+      tooltip: `Guarantee: this provider covers swaps ${GUARANTEE_TERMS}. It is set in BTC, so we can't tell how much of this swap it covers.`,
     }
   }
 
   const roundedPercent = Math.min(100, Math.max(0, Math.round(coveredPercent)))
   return {
-    summaryLabel: `Guarantee: ${String(roundedPercent)}% covered`,
-    tooltipLabel: `Guarantee Available: ${String(roundedPercent)}% covered`,
+    percent: roundedPercent,
+    tooltip: `Guarantee: ${String(roundedPercent)}% of this swap is covered ${GUARANTEE_TERMS}.`,
   }
 }
 
@@ -202,45 +181,70 @@ export function findBestRateServiceSlug<T extends SortableSwapResult>(
   )
 }
 
-// findLeastKycServiceSlugs returns the providers with the lowest KYC level, narrowed
-// to the highest score among them. It is empty when every provider shares one KYC
-// level, since marking them all would single nobody out.
-export function findLeastKycServiceSlugs<T extends SortableSwapResult>(results: T[]): Set<string> {
-  const rated = withQuotes(results).flatMap((item) =>
-    item.service
-      ? [{ slug: item.serviceSlug, level: Number(item.service.kycLevel), score: item.service.overallScore }]
-      : []
-  )
-  const levels = rated.map((entry) => entry.level)
-  const lowestLevel = Math.min(...levels)
-  if (rated.length === 0 || levels.every((level) => level === lowestLevel)) return new Set()
+export type SwapReference = 'best' | 'market'
 
-  const atLowestLevel = rated.filter((entry) => entry.level === lowestLevel)
-  const topScore = Math.max(...atLowestLevel.map((entry) => entry.score))
-  return new Set(atLowestLevel.filter((entry) => entry.score === topScore).map((entry) => entry.slug))
+// deriveMarketRate recovers the market rate, in units received per unit sent, from a
+// quote's own rate and its distance from the market.
+export function deriveMarketRate(quote: {
+  exchangeRate: number
+  marketSpreadPercent: number | null
+}): number | null {
+  if (quote.marketSpreadPercent === null) return null
+  const factor = 1 - quote.marketSpreadPercent / 100
+  const marketRate = quote.exchangeRate / factor
+  return factor > 0 && Number.isFinite(marketRate) && marketRate > 0 ? marketRate : null
 }
 
-export type SwapComparisonBasis = 'best' | 'market'
+// findMarketRate reads the market rate off the best fresh quote that knows its spread. A
+// cached quote's spread was measured against an older market, so it is skipped.
+export function findMarketRate<
+  T extends { quote: { exchangeRate: number; marketSpreadPercent: number | null; stale: boolean } | null },
+>(results: (SortableSwapResult & T)[], amountSide: SwapAmountSide): number | null {
+  for (const { quote } of sortSwapResults(results, 'rate', amountSide)) {
+    if (!quote || quote.stale) continue
+    const marketRate = deriveMarketRate(quote)
+    if (marketRate !== null) return marketRate
+  }
+  return null
+}
 
-// makeSwapComparison picks the percentage a row shows against the market rate,
-// or against the best quote when there is no market rate for the pair.
-export function makeSwapComparison(
-  quote: { marketSpreadPercent: number | null; spreadPercent: number | null },
-  basis: SwapComparisonBasis,
-  amountSide: SwapAmountSide
-): { percent: number; description: string } | null {
-  if (basis === 'market') {
-    if (quote.marketSpreadPercent === null) return null
-    return {
-      percent: quote.marketSpreadPercent,
-      description: describeMarketComparison(quote.marketSpreadPercent),
-    }
-  }
-  if (quote.spreadPercent === null) return null
+// marketAmountFor converts the amount the user typed to the other side at the market rate.
+export function marketAmountFor(typedAmount: number, amountSide: SwapAmountSide, marketRate: number): number {
+  return amountSide === 'send' ? typedAmount * marketRate : typedAmount / marketRate
+}
+
+// compareSwapAmounts measures an amount against a reference amount on the same side. The
+// label is the signed change in the amount on screen; shortfall is how much worse that
+// is for the user, for colouring.
+export function compareSwapAmounts(
+  amount: number,
+  referenceAmount: number,
+  amountSide: SwapAmountSide,
+  reference: SwapReference
+): { shortfall: number; label: string; description: string } {
+  const change = (amount / referenceAmount - 1) * 100
+  const referenceLabel = reference === 'market' ? 'at the market rate' : 'with the best quote'
+  const verb = amountSide === 'send' ? 'receive' : 'send'
+  const percent = Math.abs(change).toFixed(2)
+  const description =
+    percent === '0.00'
+      ? `You ${verb} the same as ${referenceLabel}`
+      : `You ${verb} ${percent}% ${change < 0 ? 'less' : 'more'} than ${referenceLabel}`
   return {
-    percent: quote.spreadPercent,
-    description: describeBestComparison(quote.spreadPercent, amountSide, quote.spreadPercent === 0),
+    shortfall: amountSide === 'send' ? -change : change,
+    label: formatSwapPercent(change),
+    description,
   }
+}
+
+// splitSharedPrefix separates the leading characters an amount has in common with a
+// reference amount, so the digits that actually differ can stand out. Amounts of
+// different lengths do not line up digit for digit, so they share nothing.
+export function splitSharedPrefix(amount: string, reference: string): { shared: string; distinct: string } {
+  if (amount.length !== reference.length) return { shared: '', distinct: amount }
+  let sharedLength = 0
+  while (sharedLength < amount.length && amount[sharedLength] === reference[sharedLength]) sharedLength++
+  return { shared: amount.slice(0, sharedLength), distinct: amount.slice(sharedLength) }
 }
 
 // makeSwapHref sends known services through /go so clickouts are counted.
@@ -256,19 +260,4 @@ export function makeSwapHref(item: AggregatedResultWithService): string {
     from: quote.currencyFrom,
     to: quote.currencyTo,
   })
-}
-
-/// makeActiveEventBadge reduces a service's active warnings to the single badge a
-/// swap row shows. The aggregator has already filtered the list to active
-/// warnings and alerts, so only severity ranking is left to do.
-export function makeActiveEventBadge<T extends DisplayableEvent & { title: string }>(
-  events: readonly T[]
-): { title: string; display: EventDisplay; totalCount: number } | null {
-  const primaryEvent = pickPrimaryEvent(events)
-  if (!primaryEvent) return null
-  return {
-    title: primaryEvent.title,
-    display: getEventDisplay(primaryEvent),
-    totalCount: events.length,
-  }
 }

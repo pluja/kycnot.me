@@ -10,6 +10,8 @@ type KycLevelInfo<T extends string | null | undefined = string> = {
   icon: string
   name: string
   shortName: string
+  /** Plain-language line for people who do not know the level names. */
+  summary: string
   description: string
   privacyPoints: number
   attributeType: AttributeType
@@ -28,6 +30,7 @@ export const {
     icon: 'diamond-question',
     name: `KYC ${id ? transformCase(id, 'title') : String(id)}`,
     shortName: '?',
+    summary: '',
     description: '',
     privacyPoints: 0,
     attributeType: 'INFO',
@@ -40,6 +43,7 @@ export const {
       icon: 'anonymous-mask',
       name: 'Guaranteed no KYC',
       shortName: 'Never',
+      summary: 'Never asks for ID',
       description: 'Terms explicitly state KYC will never be requested.',
       privacyPoints: 25,
       attributeType: 'GOOD',
@@ -51,6 +55,7 @@ export const {
       icon: 'diamond-question',
       name: 'No KYC mention',
       shortName: 'Unstated',
+      summary: 'No KYC policy published',
       description: 'No mention of current or future KYC requirements.',
       privacyPoints: 10, // keep in sync with kyc_factor in prisma/triggers/02_service_score.sql
       attributeType: 'GOOD',
@@ -62,6 +67,7 @@ export const {
       icon: 'handcuffs',
       name: 'Rare KYC',
       shortName: 'Rare',
+      summary: 'Rarely asks for ID',
       description:
         'No routine KYC, but may request it or block funds if compelled by authorities, legal orders, or internal risk review. Refunds are subject to policies.',
       privacyPoints: -5,
@@ -74,6 +80,7 @@ export const {
       icon: 'gun',
       name: 'Shotgun KYC',
       shortName: 'Shotgun',
+      summary: 'May ask for ID if flagged',
       description:
         'May request KYC or block funds mid-flow, typically via AML checks, transaction limits, or liquidity partner rules. Refunds are subject to policies.',
       privacyPoints: -15,
@@ -86,6 +93,7 @@ export const {
       icon: 'fingerprint-detailed',
       name: 'Mandatory KYC',
       shortName: 'Mandatory',
+      summary: 'Requires ID',
       description: 'Required for key features, and may be required arbitrarily at any time.',
       privacyPoints: -25,
       attributeType: 'BAD',

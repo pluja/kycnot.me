@@ -1,0 +1,39 @@
+---
+import { Icon } from 'astro-icon/components'
+
+import { cn } from '../../lib/cn'
+
+import type { EventDisplay } from '../../lib/eventKind'
+
+type Props = {
+  serviceSlug: string
+  title: string
+  display: EventDisplay
+  /** Other active warnings on the same service. */
+  moreCount: number
+  class?: string
+}
+
+const { serviceSlug, title, display, moreCount, class: className } = Astro.props
+---
+
+<a
+  href={`/service/${encodeURIComponent(serviceSlug)}#events`}
+  target="_blank"
+  rel="noopener"
+  class={cn(
+    'flex items-start gap-2 border-t px-3 py-2 text-xs transition-colors',
+    display.color === 'red'
+      ? 'border-red-500/25 bg-red-500/10 text-red-200 hover:bg-red-500/15'
+      : 'border-amber-500/25 bg-amber-500/10 text-amber-200 hover:bg-amber-500/15',
+    className
+  )}
+>
+  <Icon name={display.icon} class="mt-px size-3.5 shrink-0" aria-hidden="true" />
+  <span class="min-w-0 flex-1">
+    <span class="font-semibold">{display.label}:</span>
+    {title}
+    {moreCount > 0 && <span class="opacity-75">(+{moreCount} more)</span>}
+  </span>
+  <Icon name="ri:arrow-right-up-line" class="mt-px size-3.5 shrink-0 opacity-75" aria-hidden="true" />
+</a>

@@ -3,9 +3,15 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
+  describeGuaranteeCoverage,
+  formatSwapPercent,
+  compareSwapAmounts,
+  deriveMarketRate,
+  findMarketRate,
+  marketAmountFor,
+  splitSharedPrefix,
   findBestRateServiceSlug,
-  findLeastKycServiceSlugs,
-  formatAlignedSwapAmounts,
+  makeAlignedAmountFormatter,
   sortSwapResults,
 } from './swapResultUi'
 
@@ -111,46 +117,91 @@ test('findBestRateServiceSlug returns best receive amount after non-rate sorting
   assert.equal(findBestRateServiceSlug(sorted, 'send'), 'best-rate')
 })
 
-const makeResult = (serviceSlug: string, overallScore: number, kycLevel: number, amountReceived: number) => ({
-  serviceSlug,
-  service: { overallScore, kycLevel },
-  quote: { amountFrom: 1, amountReceived },
-  error: null,
+test('makeAlignedAmountFormatter pads every amount to the same decimals', () => {
+  const format = makeAlignedAmountFormatter([1.20807514, 1.2008428, 1.18])
+  assert.deepEqual([1.20807514, 1.2008428, 1.18].map(format), ['1.20807514', '1.20084280', '1.18000000'])
 })
 
-test('findLeastKycServiceSlugs keeps the best-scored provider at the lowest level', () => {
-  const unavailable = {
-    serviceSlug: 'down',
-    service: { overallScore: 99, kycLevel: 0 },
-    quote: null,
-    error: 'x',
-  }
-  const slugs = findLeastKycServiceSlugs([
-    makeResult('shotgun', 90, 3, 10),
-    makeResult('never-low', 60, 1, 9),
-    makeResult('never-high', 80, 1, 8),
-    unavailable,
-  ])
-  assert.deepEqual([...slugs], ['never-high'])
+test('formatSwapPercent signs the value and never shows a negative zero', () => {
+  assert.equal(formatSwapPercent(1.234), '+1.23%')
+  assert.equal(formatSwapPercent(-0.4), '−0.40%')
+  assert.equal(formatSwapPercent(-0.001), '0.00%')
 })
 
-test('findLeastKycServiceSlugs marks every provider tied on level and score', () => {
-  const slugs = findLeastKycServiceSlugs([
-    makeResult('a', 80, 1, 10),
-    makeResult('b', 80, 1, 9),
-    makeResult('c', 90, 3, 8),
-  ])
-  assert.deepEqual([...slugs], ['a', 'b'])
+test('deriveMarketRate recovers the market rate from a quote', () => {
+  assert.equal(deriveMarketRate({ exchangeRate: 99, marketSpreadPercent: 1 }), 100)
+  assert.equal(deriveMarketRate({ exchangeRate: 99, marketSpreadPercent: null }), null)
+  assert.equal(deriveMarketRate({ exchangeRate: 99, marketSpreadPercent: 100 }), null)
 })
 
-test('findLeastKycServiceSlugs is empty when every provider shares a level', () => {
-  assert.equal(findLeastKycServiceSlugs([makeResult('a', 50, 2, 10), makeResult('b', 60, 2, 9)]).size, 0)
+test('marketAmountFor converts the typed amount at the market rate', () => {
+  assert.equal(marketAmountFor(0.01, 'send', 120), 1.2)
+  assert.equal(marketAmountFor(1.2, 'receive', 120), 0.01)
 })
 
-test('formatAlignedSwapAmounts pads every amount to the same decimals', () => {
-  const rows = formatAlignedSwapAmounts([1.20807514, 1.2008428, 1.18], (amount) => amount)
-  assert.deepEqual(
-    rows.map((row) => row.amount),
-    ['1.20807514', '1.20084280', '1.18000000']
+test('findMarketRate uses the best fresh quote that knows its spread', () => {
+  const result = (
+    serviceSlug: string,
+    amountReceived: number,
+    marketSpreadPercent: number | null,
+    stale = false
+  ) => ({
+    serviceSlug,
+    service: null,
+    quote: { amountFrom: 1, amountReceived, exchangeRate: amountReceived, marketSpreadPercent, stale },
+    error: null,
+  })
+  const results = [result('fresh', 98, 2), result('stale-best', 100, 1, true), result('no-spread', 99, null)]
+  assert.equal(findMarketRate(results, 'send'), 100)
+  assert.equal(findMarketRate([result('stale', 100, 1, true)], 'send'), null)
+})
+
+test('compareSwapAmounts calls a tie the same, not more', () => {
+  assert.equal(
+    compareSwapAmounts(1, 1, 'send', 'best').description,
+    'You receive the same as with the best quote'
   )
+})
+
+test('compareSwapAmounts signs the label as the change in the amount on screen', () => {
+  const receivedLess = compareSwapAmounts(0.99, 1, 'send', 'market')
+  assert.equal(receivedLess.label, '−1.00%')
+  assert.equal(receivedLess.shortfall.toFixed(2), '1.00')
+  assert.equal(receivedLess.description, 'You receive 1.00% less than at the market rate')
+
+  const sentMore = compareSwapAmounts(1.01, 1, 'receive', 'best')
+  assert.equal(sentMore.label, '+1.00%')
+  assert.equal(sentMore.shortfall.toFixed(2), '1.00')
+  assert.equal(sentMore.description, 'You send 1.00% more than with the best quote')
+})
+
+test('splitSharedPrefix keeps the digits that differ from the reference', () => {
+  assert.deepEqual(splitSharedPrefix('1.15998309', '1.16174632'), { shared: '1.1', distinct: '5998309' })
+  assert.deepEqual(splitSharedPrefix('1.16174632', '1.16174632'), { shared: '1.16174632', distinct: '' })
+})
+
+test('splitSharedPrefix shares nothing between amounts of different lengths', () => {
+  assert.deepEqual(splitSharedPrefix('99.50', '100.20'), { shared: '', distinct: '99.50' })
+})
+
+const guaranteedQuote = {
+  orangefrenGuarantee: 0.005,
+  amountFrom: 0.01,
+  amountReceived: 1.2,
+  currencyFrom: 'btc',
+  currencyTo: 'xmr',
+}
+
+test('describeGuaranteeCoverage reports the covered share of a BTC swap', () => {
+  assert.equal(describeGuaranteeCoverage(guaranteedQuote)?.percent, 50)
+  assert.equal(describeGuaranteeCoverage({ ...guaranteedQuote, orangefrenGuarantee: 1 })?.percent, 100)
+})
+
+test('describeGuaranteeCoverage has no share for a pair without BTC', () => {
+  assert.equal(describeGuaranteeCoverage({ ...guaranteedQuote, currencyFrom: 'eth' })?.percent, null)
+})
+
+test('describeGuaranteeCoverage is null without a guarantee', () => {
+  assert.equal(describeGuaranteeCoverage({ ...guaranteedQuote, orangefrenGuarantee: null }), null)
+  assert.equal(describeGuaranteeCoverage({ ...guaranteedQuote, orangefrenGuarantee: 0 }), null)
 })
