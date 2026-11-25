@@ -205,15 +205,41 @@ const weightSql = Prisma.sql`CASE WHEN newcomer AND NOT proven THEN 0.5 ELSE 1 E
 // checked proof. Withdrawn posts are never published, Unproven ones never count, and an author counts once, by
 // their latest post.
 export async function experienceSummary(serviceId: number, restrictedAuthorId?: number) {
+  const summaries = await experienceSummaries([serviceId], restrictedAuthorId)
+  return summaries.get(serviceId) ?? emptyExperienceSummary()
+}
+
+type ExperienceSummaryRow = {
+  serviceId: number
+  total: number
+  checked: number
+  checkedPositive: number
+  checkedNeutral: number
+  checkedNegative: number
+  positive: number
+  neutral: number
+  negative: number
+  weightedPositive: number
+  weightedNeutral: number
+  weightedNegative: number
+  latestAt: Date | null
+  recentLatestAt: Date | null
+}
+
+// experienceSummaries is experienceSummary for many services in one query. A service without published
+// experiences has no entry.
+export async function experienceSummaries(serviceIds: number[], restrictedAuthorId?: number) {
+  if (serviceIds.length === 0) return new Map<number, ExperienceSummary>()
   const recentExperiences = Prisma.sql`
-    SELECT c."createdAt",
+    SELECT c."serviceId", c."createdAt",
+      c."createdAt" > NOW() - make_interval(days => ${summaryWindowDays}::int) AS recent,
       ${currentVerdictSql('sentiment')} AS sentiment,
       ${acceptedProofSql(Prisma.raw('c.id'))} AS proven,
       ${newcomerSql} AS newcomer
     FROM "Comment" c
     JOIN "CommentExperience" e ON e."commentId"=c.id
     LEFT JOIN "User" u ON u.id=c."authorId"
-    WHERE c."serviceId"=${serviceId} AND c."parentId" IS NULL AND c.kind='EXPERIENCE'
+    WHERE c."serviceId" IN (${Prisma.join(serviceIds)}) AND c."parentId" IS NULL AND c.kind='EXPERIENCE'
       AND c.status IN (${publishedStatusesSql})
       AND NOT ${unprovenSql(Prisma.raw('c.id'))}
       AND NOT EXISTS (
@@ -224,59 +250,61 @@ export async function experienceSummary(serviceId: number, restrictedAuthorId?: 
           AND NOT ${unprovenSql(Prisma.raw('later.id'))}
       )
       AND (${restrictedAuthorId ?? null}::int IS NULL OR c."authorId"=${restrictedAuthorId ?? null})`
-  const [counts] = await prisma.$queryRaw<
-    {
-      total: number
-      checked: number
-      checkedPositive: number
-      checkedNeutral: number
-      checkedNegative: number
-      positive: number
-      neutral: number
-      negative: number
-      weightedPositive: number
-      weightedNeutral: number
-      weightedNegative: number
-      latestAt: Date | null
-      recentLatestAt: Date | null
-    }[]
-  >(Prisma.sql`
-      WITH experiences AS (${recentExperiences}),
-      recent AS (
-        SELECT * FROM experiences WHERE "createdAt" > NOW() - make_interval(days => ${summaryWindowDays}::int)
-      )
+  const rows = await prisma.$queryRaw<ExperienceSummaryRow[]>(Prisma.sql`
+      WITH experiences AS (${recentExperiences})
       SELECT
-        (SELECT COUNT(*) FROM recent)::int AS total,
-        (SELECT COUNT(*) FROM recent WHERE proven)::int AS checked,
-        (SELECT COUNT(*) FROM recent WHERE proven AND sentiment='POSITIVE')::int AS "checkedPositive",
-        (SELECT COUNT(*) FROM recent WHERE proven AND sentiment='NEUTRAL')::int AS "checkedNeutral",
-        (SELECT COUNT(*) FROM recent WHERE proven AND sentiment='NEGATIVE')::int AS "checkedNegative",
-        (SELECT COUNT(*) FROM recent WHERE sentiment='POSITIVE')::int AS positive,
-        (SELECT COUNT(*) FROM recent WHERE sentiment='NEUTRAL')::int AS neutral,
-        (SELECT COUNT(*) FROM recent WHERE sentiment='NEGATIVE')::int AS negative,
-        (SELECT COALESCE(SUM(${weightSql}), 0) FROM recent WHERE sentiment='POSITIVE')::float8 AS "weightedPositive",
-        (SELECT COALESCE(SUM(${weightSql}), 0) FROM recent WHERE sentiment='NEUTRAL')::float8 AS "weightedNeutral",
-        (SELECT COALESCE(SUM(${weightSql}), 0) FROM recent WHERE sentiment='NEGATIVE')::float8 AS "weightedNegative",
-        (SELECT MAX("createdAt") FROM experiences) AS "latestAt",
-        (SELECT MAX("createdAt") FROM recent) AS "recentLatestAt"
+        "serviceId",
+        COUNT(*) FILTER (WHERE recent)::int AS total,
+        COUNT(*) FILTER (WHERE recent AND proven)::int AS checked,
+        COUNT(*) FILTER (WHERE recent AND proven AND sentiment='POSITIVE')::int AS "checkedPositive",
+        COUNT(*) FILTER (WHERE recent AND proven AND sentiment='NEUTRAL')::int AS "checkedNeutral",
+        COUNT(*) FILTER (WHERE recent AND proven AND sentiment='NEGATIVE')::int AS "checkedNegative",
+        COUNT(*) FILTER (WHERE recent AND sentiment='POSITIVE')::int AS positive,
+        COUNT(*) FILTER (WHERE recent AND sentiment='NEUTRAL')::int AS neutral,
+        COUNT(*) FILTER (WHERE recent AND sentiment='NEGATIVE')::int AS negative,
+        COALESCE(SUM(${weightSql}) FILTER (WHERE recent AND sentiment='POSITIVE'), 0)::float8 AS "weightedPositive",
+        COALESCE(SUM(${weightSql}) FILTER (WHERE recent AND sentiment='NEUTRAL'), 0)::float8 AS "weightedNeutral",
+        COALESCE(SUM(${weightSql}) FILTER (WHERE recent AND sentiment='NEGATIVE'), 0)::float8 AS "weightedNegative",
+        MAX("createdAt") AS "latestAt",
+        MAX("createdAt") FILTER (WHERE recent) AS "recentLatestAt"
+      FROM experiences
+      GROUP BY "serviceId"
     `)
+  return new Map(rows.map((row) => [row.serviceId, toExperienceSummary(row)]))
+}
+
+function toExperienceSummary(row: ExperienceSummaryRow) {
   return {
-    total: counts?.total ?? 0,
+    total: row.total,
     checked: {
-      total: counts?.checked ?? 0,
-      positive: counts?.checkedPositive ?? 0,
-      neutral: counts?.checkedNeutral ?? 0,
-      negative: counts?.checkedNegative ?? 0,
+      total: row.checked,
+      positive: row.checkedPositive,
+      neutral: row.checkedNeutral,
+      negative: row.checkedNegative,
     },
-    all: { positive: counts?.positive ?? 0, neutral: counts?.neutral ?? 0, negative: counts?.negative ?? 0 },
+    all: { positive: row.positive, neutral: row.neutral, negative: row.negative },
     weighted: {
-      positive: counts?.weightedPositive ?? 0,
-      neutral: counts?.weightedNeutral ?? 0,
-      negative: counts?.weightedNegative ?? 0,
+      positive: row.weightedPositive,
+      neutral: row.weightedNeutral,
+      negative: row.weightedNegative,
     },
-    latestAt: counts?.latestAt ?? null,
-    recentLatestAt: counts?.recentLatestAt ?? null,
+    latestAt: row.latestAt,
+    recentLatestAt: row.recentLatestAt,
   }
 }
 
-export type ExperienceSummaryData = Awaited<ReturnType<typeof experienceSummary>>
+type ExperienceSummary = ReturnType<typeof toExperienceSummary>
+
+function emptyExperienceSummary(): ExperienceSummary {
+  const none = { positive: 0, neutral: 0, negative: 0 }
+  return {
+    total: 0,
+    checked: { total: 0, ...none },
+    all: { ...none },
+    weighted: { ...none },
+    latestAt: null,
+    recentLatestAt: null,
+  }
+}
+
+export type ExperienceSummaryData = ExperienceSummary

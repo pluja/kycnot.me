@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { EvidenceFinding, type PrivateProofStatus } from '@prisma/client'
 
 import { userTrustRows } from './dbFunctions'
-import { experienceSummary, filterExperienceIds } from './experienceQueries'
+import { experienceSummaries, experienceSummary, filterExperienceIds } from './experienceQueries'
 import { prisma } from './prisma'
 import { countsAsProof } from './proofEvidence'
 
@@ -368,6 +368,89 @@ void test(
       await prisma.comment.deleteMany({ where: { serviceId: service.id } })
       await prisma.service.delete({ where: { id: service.id } })
       await prisma.user.delete({ where: { id: author.id } })
+      await prisma.$disconnect()
+    }
+  }
+)
+
+void test(
+  'summaries for many services keep each service separate and skip the ones without posts',
+  { skip: !testDatabaseUrl },
+  async () => {
+    assert.equal(process.env.DATABASE_URL, testDatabaseUrl)
+    const suffix = randomUUID()
+    const services = await Promise.all(
+      ['a', 'b', 'c'].map((name) =>
+        prisma.service.create({
+          data: {
+            id: -randomInt(1, 2_000_000_000),
+            name: `Batch summary ${name}`,
+            slug: `batch-${name}-${suffix}`,
+            description: 'Disposable batch summary fixture.',
+            serviceUrls: [],
+          },
+          select: { id: true },
+        })
+      )
+    )
+    const [first, second, empty] = services.map(({ id }) => id)
+    assert.ok(first !== undefined && second !== undefined && empty !== undefined)
+    const authors = await Promise.all(
+      [0, 1].map((index) =>
+        prisma.user.create({
+          data: {
+            id: -randomInt(1, 2_000_000_000),
+            name: `batch-${suffix}-${index.toString()}`,
+            secretTokenHash: `batch-${suffix}-${index.toString()}`,
+          },
+          select: { id: true },
+        })
+      )
+    )
+    const [author, otherAuthor] = authors.map(({ id }) => id)
+    assert.ok(author !== undefined && otherAuthor !== undefined)
+    try {
+      // The same author posts about two services: each post is their latest for its own service.
+      for (const [authorId, serviceId, sentiment] of [
+        [author, first, 'POSITIVE'],
+        [otherAuthor, first, 'POSITIVE'],
+        [author, second, 'NEGATIVE'],
+      ] as const) {
+        await prisma.comment.create({
+          data: {
+            authorId,
+            serviceId,
+            status: 'APPROVED',
+            kind: 'EXPERIENCE',
+            content: 'Batch summary fixture post.',
+            experience: { create: { sentiment } },
+          },
+        })
+      }
+      // A post older than the window still dates the latest report but is not counted.
+      const oldPostAt = new Date(Date.now() - 100 * 24 * 60 * 60 * 1000)
+      await prisma.comment.create({
+        data: {
+          authorId: otherAuthor,
+          serviceId: second,
+          status: 'APPROVED',
+          kind: 'EXPERIENCE',
+          content: 'Batch summary fixture post.',
+          createdAt: oldPostAt,
+          experience: { create: { sentiment: 'POSITIVE' } },
+        },
+      })
+      const summaries = await experienceSummaries([first, second, empty])
+      assert.equal(summaries.get(first)?.total, 2)
+      assert.deepEqual(summaries.get(first)?.all, { positive: 2, neutral: 0, negative: 0 })
+      assert.equal(summaries.get(second)?.total, 1)
+      assert.deepEqual(summaries.get(second)?.all, { positive: 0, neutral: 0, negative: 1 })
+      assert.ok((summaries.get(second)?.latestAt?.getTime() ?? 0) > oldPostAt.getTime())
+      assert.equal(summaries.has(empty), false)
+    } finally {
+      await prisma.comment.deleteMany({ where: { serviceId: { in: [first, second, empty] } } })
+      await prisma.service.deleteMany({ where: { id: { in: [first, second, empty] } } })
+      await prisma.user.deleteMany({ where: { id: { in: [author, otherAuthor] } } })
       await prisma.$disconnect()
     }
   }

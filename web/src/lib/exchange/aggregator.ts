@@ -6,11 +6,15 @@ import {
   type QuoteError,
   type QuoteResult,
 } from '../../generated/aggregator/v1/aggregator'
+import { experienceSummaries, summaryWindowDays } from '../experienceQueries'
+import { isServicePubliclyReadable } from '../experiences'
 import { prisma } from '../prisma'
+import { makeUsersFact } from '../serviceAnswers'
 
 import { getQuotes as grpcGetQuotes } from './grpcClient'
 import { safeHttpUrl } from './safeUrl'
 
+import type { ExperienceSummaryData } from '../experienceQueries'
 import type { Prisma } from '@prisma/client'
 
 export type AggregatorRequest = {
@@ -59,7 +63,9 @@ export type AggregatorResponse = {
 export type UnavailableKind = 'amount-too-high' | 'amount-too-low' | 'pair-unsupported'
 
 const displayServiceSelect = {
+  id: true,
   slug: true,
+  serviceVisibility: true,
   name: true,
   imageUrl: true,
   overallScore: true,
@@ -110,10 +116,16 @@ const displayServiceSelect = {
   },
 } as const satisfies Prisma.ServiceSelect
 
-type DisplayService = Prisma.ServiceGetPayload<{ select: typeof displayServiceSelect }>
+// serviceVisibility only decides whether user reports may be shown; it is not sent on.
+type DisplayService = Omit<
+  Prisma.ServiceGetPayload<{ select: typeof displayServiceSelect }>,
+  'serviceVisibility'
+>
 
 export type AggregatedResultWithService = AggregatorResponse & {
   service: DisplayService | null
+  /** What users reported recently, when the service is public and has reports. */
+  usersFact: ReturnType<typeof makeUsersFact>
 }
 
 export async function getAggregatedQuotesWithServices(
@@ -144,7 +156,12 @@ export async function getAggregatedQuotesWithServices(
           select: displayServiceSelect,
         })
 
-  const servicesBySlug = new Map(services.map((s) => [s.slug, s]))
+  const summaries = await fetchExperienceSummaries(
+    services.filter((s) => isServicePubliclyReadable(s.serviceVisibility)).map((s) => s.id)
+  )
+  const servicesBySlug = new Map(
+    services.map(({ serviceVisibility: _visibility, ...service }) => [service.slug, service])
+  )
 
   return response.results.map<AggregatedResultWithService>((r) => {
     const service = servicesBySlug.get(r.serviceSlug) ?? null
@@ -152,8 +169,20 @@ export async function getAggregatedQuotesWithServices(
     if (base.quote) {
       base.quote.deepLinkUrl = safeHttpUrl(base.quote.deepLinkUrl) ?? ''
     }
-    return { ...base, service }
+    const summary = service ? summaries.get(service.id) : undefined
+    return { ...base, service, usersFact: summary ? makeUsersFact(summary, summaryWindowDays) : null }
   })
+}
+
+// fetchExperienceSummaries leaves user reports out when their query fails: the quotes
+// are what the visitor came for, and they stay usable without them.
+async function fetchExperienceSummaries(serviceIds: number[]) {
+  try {
+    return await experienceSummaries(serviceIds)
+  } catch (error) {
+    console.error('Swap quotes: user report summaries failed', error)
+    return new Map<number, ExperienceSummaryData>()
+  }
 }
 
 function resolveAmount(input: AggregatorRequest): { amount: number | null; amountSide: AmountSide } {

@@ -38,3 +38,9 @@ export function summaryVerdict(summary: ExperienceSummaryData) {
   const { counts, checkedOnly } = verdictCounts(summary)
   return checkedOnly ? sentimentVerdict(counts) : sentimentVerdict(counts, summary.weighted)
 }
+
+export const verdictToneTextClass = {
+  good: 'text-green-400',
+  caution: 'text-yellow-400',
+  bad: 'text-red-400',
+} as const satisfies Record<VerdictTone, string>
