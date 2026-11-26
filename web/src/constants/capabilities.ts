@@ -81,6 +81,13 @@ export const {
       icon: 'ri:verified-badge-line',
     },
     {
+      value: 'monitor:view',
+      slug: 'monitor-view',
+      label: 'View site monitor',
+      description: 'See which service websites are down, and get notified when one goes offline.',
+      icon: 'ri:pulse-line',
+    },
+    {
       value: 'attributes:manage',
       slug: 'attributes-manage',
       label: 'Manage attributes',

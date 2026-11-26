@@ -1693,6 +1693,53 @@ async function main() {
         }
       }
 
+      // Site monitor rows, so the uptime block renders without running the worker.
+      const isDown = faker.datatype.boolean({ probability: 0.08 })
+      await Promise.all(
+        [
+          ...serviceData.serviceUrls.map((url) => ({ url, network: 'CLEARNET' as const })),
+          ...serviceData.onionUrls.map((url) => ({ url, network: 'ONION' as const })),
+        ].map(({ url, network }) =>
+          prisma.serviceSite.create({
+            data: {
+              serviceId: service.id,
+              url,
+              network,
+              status: isDown ? 'DOWN' : 'UP',
+              statusSince: faker.date.recent({ days: 20 }),
+              lastCheckedAt: new Date(),
+              front:
+                network === 'CLEARNET'
+                  ? faker.helpers.arrayElement([
+                      'CLOUDFLARE',
+                      'CLOUDFLARE',
+                      'DDOS_GUARD',
+                      null,
+                      null,
+                    ] as const)
+                  : null,
+              torAccess:
+                network === 'CLEARNET'
+                  ? faker.helpers.arrayElement(['OPEN', 'OPEN', 'CHALLENGE', 'BLOCKED', null] as const)
+                  : null,
+              days: {
+                create: Array.from({ length: 60 }, (_, daysAgo) => ({
+                  day: subDays(new Date(), daysAgo),
+                  checks: 144,
+                  failures:
+                    isDown && daysAgo < 5
+                      ? 144
+                      : faker.helpers.weightedArrayElement([
+                          { weight: 20, value: 0 },
+                          { weight: 1, value: faker.number.int({ min: 1, max: 120 }) },
+                        ]),
+                })),
+              },
+            },
+          })
+        )
+      )
+
       // Create contact methods for each service
       await Promise.all(
         Array.from({ length: faker.number.int({ min: 1, max: 3 }) }, () =>

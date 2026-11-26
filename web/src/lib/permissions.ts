@@ -69,6 +69,7 @@ const adminRouteCapabilities = [
   { prefix: '/admin/service-suggestions', capabilities: ['suggestions:manage'] },
   { prefix: '/admin/audit', capabilities: ['audit:read'] },
   { prefix: '/admin/services', capabilities: ['services:edit'] },
+  { prefix: '/admin/monitor', capabilities: ['monitor:view', 'services:edit'] },
   { prefix: '/admin/events', capabilities: ['events:manage'] },
   { prefix: '/admin/attributes', capabilities: ['attributes:manage'] },
   { prefix: '/admin/announcements', capabilities: ['announcements:manage'] },

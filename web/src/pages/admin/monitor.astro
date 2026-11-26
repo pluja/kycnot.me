@@ -1,0 +1,408 @@
+---
+import { VerificationStatus } from '@prisma/client'
+import { z } from 'astro/zod'
+import { Icon } from 'astro-icon/components'
+import { min } from 'date-fns'
+
+import Button from '../../components/Button.astro'
+import MyPicture from '../../components/MyPicture.astro'
+import SortArrowIcon from '../../components/SortArrowIcon.astro'
+import TimeFormatted from '../../components/TimeFormatted.astro'
+import { networksBySlug } from '../../constants/networks'
+import { getVerificationStatusInfo, verificationStatuses } from '../../constants/verificationStatus'
+import BaseLayout from '../../layouts/BaseLayout.astro'
+import { cn } from '../../lib/cn'
+import { zodParseQueryParamsStoringErrors } from '../../lib/parseUrlFilters'
+import { prisma } from '../../lib/prisma'
+import { urlWithParams } from '../../lib/urls'
+
+const { data: filters } = zodParseQueryParamsStoringErrors(
+  {
+    status: z.nativeEnum(VerificationStatus).optional(),
+    sort: z.enum(['down', 'name', 'status']).default('down'),
+    order: z.enum(['asc', 'desc']).default('asc'),
+  },
+  Astro
+)
+
+const canEditServices = Astro.locals.userCan('services:edit')
+const publicService = { serviceVisibility: 'PUBLIC' } as const
+const serviceSelect = { name: true, slug: true, imageUrl: true, verificationStatus: true } as const
+
+const [statusCounts, servicesWithDownSites, announcedSites] = await Astro.locals.banners.tryMany([
+  [
+    'Error counting monitored sites',
+    () =>
+      prisma.serviceSite.groupBy({
+        by: ['network', 'status'],
+        where: { service: publicService },
+        _count: true,
+      }),
+    [],
+  ],
+  [
+    'Error fetching services with sites that are down',
+    () =>
+      prisma.service.findMany({
+        where: { ...publicService, sites: { some: { status: 'DOWN' } } },
+        select: {
+          ...serviceSelect,
+          sites: {
+            select: { id: true, url: true, network: true, status: true, statusSince: true },
+            orderBy: { statusSince: 'asc' },
+          },
+        },
+      }),
+    [],
+  ],
+  [
+    'Error fetching announced onion addresses',
+    () =>
+      prisma.serviceSite.findMany({
+        where: { announcedOnion: { not: null }, service: publicService },
+        select: { id: true, url: true, announcedOnion: true, service: { select: serviceSelect } },
+        orderBy: { service: { name: 'asc' } },
+      }),
+    [],
+  ],
+])
+
+const countOf = (network: 'CLEARNET' | 'ONION', status: 'DOWN' | 'UNKNOWN' | 'UP') =>
+  statusCounts.find((count) => count.network === network && count.status === status)?._count ?? 0
+const networkStats = (
+  [
+    { network: 'CLEARNET', label: 'Clearnet', icon: networksBySlug.clearnet.icon },
+    { network: 'ONION', label: 'Onion', icon: networksBySlug.onion.icon },
+  ] as const
+).map((stat) => ({
+  ...stat,
+  up: countOf(stat.network, 'UP'),
+  down: countOf(stat.network, 'DOWN'),
+  unknown: countOf(stat.network, 'UNKNOWN'),
+}))
+
+const downServices = servicesWithDownSites.map((service) => {
+  const downSites = service.sites.filter((site) => site.status === 'DOWN')
+  const checkedCount = service.sites.filter((site) => site.status !== 'UNKNOWN').length
+  const sinceDates = downSites.flatMap((site) => (site.statusSince ? [site.statusSince] : []))
+  return {
+    ...service,
+    downSites,
+    checkedCount,
+    isFullyDown: downSites.length === checkedCount,
+    downSince: sinceDates.length > 0 ? min(sinceDates) : null,
+    statusInfo: getVerificationStatusInfo(service.verificationStatus),
+  }
+})
+type DownService = (typeof downServices)[number]
+
+const byDownSince = (a: DownService, b: DownService) =>
+  (a.downSince?.getTime() ?? Infinity) - (b.downSince?.getTime() ?? Infinity)
+const comparators = {
+  down: byDownSince,
+  name: (a, b) => a.name.localeCompare(b.name),
+  status: (a, b) => a.statusInfo.order - b.statusInfo.order || byDownSince(a, b),
+} satisfies Record<typeof filters.sort, (a: DownService, b: DownService) => number>
+const direction = filters.order === 'asc' ? 1 : -1
+
+const matchesStatus = (service: { verificationStatus: VerificationStatus }) =>
+  !filters.status || service.verificationStatus === filters.status
+const shownDownServices = downServices
+  .filter(matchesStatus)
+  .sort((a, b) => direction * comparators[filters.sort](a, b))
+const shownAnnouncedSites = announcedSites.filter((site) => matchesStatus(site.service))
+
+const statusFilters = [
+  {
+    label: 'All',
+    count: downServices.length,
+    href: urlWithParams(Astro.url, { status: null }),
+    active: !filters.status,
+  },
+  ...verificationStatuses
+    .map((status) => ({
+      label: status.label,
+      count: downServices.filter((service) => service.verificationStatus === status.value).length,
+      href: urlWithParams(Astro.url, { status: status.value }),
+      active: filters.status === status.value,
+    }))
+    .filter((status) => status.count > 0 || status.active),
+]
+
+const sortUrl = (sort: typeof filters.sort) =>
+  urlWithParams(Astro.url, {
+    sort,
+    order: filters.sort === sort && filters.order === 'asc' ? 'desc' : 'asc',
+  })
+
+const statusBadgeClass = {
+  VERIFICATION_SUCCESS: 'bg-green-500/20 text-green-300',
+  APPROVED: 'bg-blue-500/20 text-blue-300',
+  COMMUNITY_CONTRIBUTED: 'bg-zinc-500/20 text-zinc-400',
+  VERIFICATION_FAILED: 'bg-red-500/20 text-red-300',
+} satisfies Record<VerificationStatus, string>
+// A reviewed listing going dark matters more than an unreviewed one, so its row stands out.
+const reviewedRowClass: Partial<Record<VerificationStatus, string>> = {
+  VERIFICATION_SUCCESS: 'bg-green-500/5',
+  APPROVED: 'bg-blue-500/5',
+}
+
+function reachLabel({ isFullyDown, downSites, checkedCount }: DownService) {
+  if (!isFullyDown) return `${downSites.length} of ${checkedCount} down`
+  return checkedCount === 1 ? 'Offline' : `All ${checkedCount} down`
+}
+
+const headClass = 'px-4 py-3 text-left text-xs font-medium tracking-wider text-zinc-400 uppercase'
+const sortLinkClass = 'inline-flex items-center gap-1 hover:text-zinc-200'
+const nameLinkClass = 'font-medium text-zinc-100 hover:underline'
+---
+
+<BaseLayout pageTitle="Site monitor" widthClassName="max-w-6xl">
+  <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <h1 class="font-title text-2xl font-bold text-white">Site monitor</h1>
+    <ul class="flex flex-wrap gap-2" aria-label="Monitored addresses">
+      {
+        networkStats.map((stat) => (
+          <li class="flex items-center gap-3 rounded-lg border border-zinc-700 bg-zinc-900/40 px-3 py-2 text-sm">
+            <span class="flex items-center gap-1.5 font-medium text-zinc-200">
+              <Icon name={stat.icon} class="size-4 text-zinc-400" />
+              {stat.label}
+            </span>
+            <span class="text-green-400">{stat.up} up</span>
+            <span class="text-red-400">{stat.down} down</span>
+            {stat.unknown > 0 && <span class="text-zinc-500">{stat.unknown} unknown</span>}
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+
+  <nav class="mb-6 flex flex-wrap items-center gap-2" aria-label="Filter by listing status">
+    {
+      statusFilters.map((status) => (
+        <a
+          href={status.href}
+          aria-current={status.active ? 'true' : undefined}
+          class={cn(
+            'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm',
+            status.active
+              ? 'border-zinc-300 bg-zinc-100 font-medium text-zinc-900'
+              : 'border-zinc-700 text-zinc-300 hover:border-zinc-500 hover:text-white'
+          )}
+        >
+          {status.label}
+          <span class={status.active ? 'text-zinc-600' : 'text-zinc-500'}>{status.count}</span>
+        </a>
+      ))
+    }
+  </nav>
+
+  <h2 class="mb-2 font-title text-lg font-semibold text-white">
+    Not responding ({shownDownServices.length})
+  </h2>
+  <p class="mb-3 text-sm text-zinc-400">
+    A service gets a public "Website offline" event once every address we could check has been down for a day.
+  </p>
+  <div class="max-w-full overflow-x-auto rounded-lg border border-zinc-800">
+    <table class="w-full min-w-[760px] divide-y divide-zinc-700">
+      <thead class="bg-zinc-900/30">
+        <tr>
+          <th scope="col" class={headClass}>
+            <a href={sortUrl('name')} class={sortLinkClass}>
+              Service <SortArrowIcon active={filters.sort === 'name'} sortOrder={filters.order} />
+            </a>
+          </th>
+          <th scope="col" class={headClass}>
+            <a href={sortUrl('status')} class={sortLinkClass}>
+              Listing <SortArrowIcon active={filters.sort === 'status'} sortOrder={filters.order} />
+            </a>
+          </th>
+          <th scope="col" class={headClass}>Addresses not responding</th>
+          <th scope="col" class={headClass}>
+            <a href={sortUrl('down')} class={sortLinkClass}>
+              Down since <SortArrowIcon active={filters.sort === 'down'} sortOrder={filters.order} />
+            </a>
+          </th>
+          {
+            canEditServices && (
+              <th scope="col" class={cn(headClass, 'text-right')}>
+                Actions
+              </th>
+            )
+          }
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-zinc-800">
+        {
+          shownDownServices.map((service) => (
+            <tr class={cn('hover:bg-zinc-700/30', reviewedRowClass[service.verificationStatus])}>
+              <td class="px-4 py-3">
+                <div class="flex items-center gap-3">
+                  <MyPicture
+                    src={service.imageUrl}
+                    fallback="service"
+                    alt=""
+                    width={32}
+                    height={32}
+                    class="size-8 shrink-0 rounded-md object-contain"
+                  />
+                  <div class="min-w-0">
+                    <a href={`/service/${service.slug}`} class={nameLinkClass}>
+                      {service.name}
+                    </a>
+                    <div
+                      class={cn(
+                        'mt-0.5 flex items-center gap-1 text-xs',
+                        service.isFullyDown ? 'text-red-300' : 'text-yellow-300'
+                      )}
+                    >
+                      <Icon
+                        name={service.isFullyDown ? 'ri:wifi-off-line' : 'ri:error-warning-line'}
+                        class="size-3.5 shrink-0"
+                      />
+                      {reachLabel(service)}
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td class="px-4 py-3">
+                <span
+                  class={cn(
+                    'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap',
+                    statusBadgeClass[service.verificationStatus]
+                  )}
+                >
+                  <Icon name={service.statusInfo.icon} class="size-3.5" />
+                  {service.statusInfo.labelShort}
+                </span>
+              </td>
+              <td class="px-4 py-3">
+                <ul class="space-y-1">
+                  {service.downSites.map((site) => (
+                    <li class="flex items-center gap-1.5 text-sm text-zinc-300">
+                      <Icon
+                        name={
+                          site.network === 'ONION' ? networksBySlug.onion.icon : networksBySlug.clearnet.icon
+                        }
+                        class="size-4 shrink-0 text-zinc-500"
+                      />
+                      <span class="max-w-xs truncate" title={site.url}>
+                        {site.url.replace(/^https?:\/\//, '')}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </td>
+              <td class="px-4 py-3 text-sm whitespace-nowrap text-zinc-300">
+                {service.downSince && <TimeFormatted date={service.downSince} prefix={false} />}
+              </td>
+              {canEditServices && (
+                <td class="px-4 py-3 text-right">
+                  <Button
+                    as="a"
+                    href={`/admin/services/${service.slug}/edit`}
+                    color="info"
+                    variant="faded"
+                    size="sm"
+                    icon="ri:edit-line"
+                    label="Edit"
+                  />
+                </td>
+              )}
+            </tr>
+          ))
+        }
+        {
+          shownDownServices.length === 0 && (
+            <tr>
+              <td colspan={canEditServices ? 5 : 4} class="px-4 py-6 text-center text-sm text-zinc-400">
+                Every monitored address of these services answers.
+              </td>
+            </tr>
+          )
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="mt-10 mb-2 font-title text-lg font-semibold text-white">
+    Onion addresses the site announces but the listing lacks ({shownAnnouncedSites.length})
+  </h2>
+  <p class="mb-3 text-sm text-zinc-400">
+    Read from the site's Onion-Location header. Add one by hand after checking it is theirs.
+  </p>
+  <div class="max-w-full overflow-x-auto rounded-lg border border-zinc-800">
+    <table class="w-full min-w-[760px] divide-y divide-zinc-700">
+      <thead class="bg-zinc-900/30">
+        <tr>
+          <th scope="col" class={headClass}>Service</th>
+          <th scope="col" class={headClass}>Listing</th>
+          <th scope="col" class={headClass}>Announced onion address</th>
+          {
+            canEditServices && (
+              <th scope="col" class={cn(headClass, 'text-right')}>
+                Actions
+              </th>
+            )
+          }
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-zinc-800">
+        {
+          shownAnnouncedSites.map((site) => {
+            const statusInfo = getVerificationStatusInfo(site.service.verificationStatus)
+            return (
+              <tr class={cn('hover:bg-zinc-700/30', reviewedRowClass[site.service.verificationStatus])}>
+                <td class="px-4 py-3">
+                  <div class="flex items-center gap-3">
+                    <MyPicture
+                      src={site.service.imageUrl}
+                      fallback="service"
+                      alt=""
+                      width={32}
+                      height={32}
+                      class="size-8 shrink-0 rounded-md object-contain"
+                    />
+                    <div class="min-w-0">
+                      <a href={`/service/${site.service.slug}`} class={nameLinkClass}>
+                        {site.service.name}
+                      </a>
+                      <div class="mt-0.5 max-w-xs truncate text-xs text-zinc-500" title={site.url}>
+                        {site.url.replace(/^https?:\/\//, '')}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-4 py-3">
+                  <span
+                    class={cn(
+                      'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap',
+                      statusBadgeClass[site.service.verificationStatus]
+                    )}
+                  >
+                    <Icon name={statusInfo.icon} class="size-3.5" />
+                    {statusInfo.labelShort}
+                  </span>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs break-all text-zinc-300">{site.announcedOnion}</td>
+                {canEditServices && (
+                  <td class="px-4 py-3 text-right">
+                    <Button
+                      as="a"
+                      href={`/admin/services/${site.service.slug}/edit`}
+                      color="info"
+                      variant="faded"
+                      size="sm"
+                      icon="ri:edit-line"
+                      label="Edit"
+                    />
+                  </td>
+                )}
+              </tr>
+            )
+          })
+        }
+      </tbody>
+    </table>
+  </div>
+</BaseLayout>

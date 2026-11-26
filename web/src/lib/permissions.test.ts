@@ -9,6 +9,7 @@ import {
   canReviewSuggestion,
   contactCategoriesForUser,
   userCan,
+  userCanAccessAdmin,
   withoutOrphanCapabilities,
 } from './permissions'
 
@@ -61,6 +62,13 @@ void test('single-capability routes are unchanged by the any-of widening', () =>
 
 void test('the most specific prefix wins (suggestions not shadowed by services)', () => {
   assert.deepEqual(adminRouteRequiredCapabilities('/admin/service-suggestions'), ['suggestions:manage'])
+})
+
+void test('the site monitor opens for its own capability, and service editors keep it', () => {
+  assert.deepEqual(adminRouteRequiredCapabilities('/admin/monitor'), ['monitor:view', 'services:edit'])
+  // A service may be named "monitor": its admin pages stay with the service editors.
+  assert.deepEqual(adminRouteRequiredCapabilities('/admin/services/monitor/edit'), ['services:edit'])
+  assert.equal(userCanAccessAdmin(make(false, ['monitor:view'])), true)
 })
 
 void test('unmapped admin paths are admin-only (no capabilities)', () => {

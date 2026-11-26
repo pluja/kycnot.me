@@ -82,6 +82,17 @@ We assess each incident's severity and outcome from public reporting, and the fi
 
 The overall score is `((privacy * 0.6) + (trust * 0.4)) / 10`, rounded to the nearest whole number, so it runs from 0 to 10. It combines privacy and trust in one figure.
 
+## Website uptime and checks
+
+We visit the website of every listed service every 10 minutes, and its onion address every 30 minutes through Tor. The service page shows the uptime over the last 90 days and warns when an address stops answering. Services flagged as a scam are not checked.
+
+- **Up or down:** an address counts as down after three failed visits in a row. A failed visit is tried again through Tor first, so a site that only blocks our server isn't marked down. A site that only shows us a bot check counts as up.
+- **Offline events:** when no address of a service has answered for 24 hours, we post a "Website offline" event, and a "Website back online" event when it returns.
+- **Behind Cloudflare or DDoS-Guard:** these companies sit between you and the website and can read what you send to it.
+- **Tor:** once a day we open the regular website through Tor from several exits and record whether it loads, shows a bot check, or blocks the visit.
+
+These checks don't change a service's score. You can use them as filters in the [service search](/).
+
 ## Events
 
 Events fall into three kinds:
