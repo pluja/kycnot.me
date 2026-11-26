@@ -30,6 +30,7 @@ from .tasks import (
     ForceTriggersTask,
     InactiveUsersTask,
     ServiceScoreRecalculationTask,
+    SiteMonitorTask,
 )
 from pyworker.tasks.deep_scan import REVIEWABLE_STATUSES
 from pyworker.utils.app_logging import configure_logging
@@ -48,6 +49,7 @@ _TASKS_WITHOUT_SCHEDULER_INSTANCE = {
     "service_score_recalc_all",
     "suggestion_cleanup",
     "affiliation_dns",
+    "site_monitor",
 }
 
 
@@ -164,6 +166,11 @@ def parse_args(args: List[str]) -> argparse.Namespace:
     subparsers.add_parser(
         "affiliation-dns",
         help="Re-check DNS-claimed service affiliations and remove the ones whose record is gone",
+    )
+
+    subparsers.add_parser(
+        "site-monitor",
+        help="Visit the sites of public services and record uptime, CDN and Tor access",
     )
 
     cleanup_parser = subparsers.add_parser(
@@ -667,6 +674,20 @@ def run_affiliation_dns_task(close_pool: bool = True) -> int:
             close_db_pool()
 
 
+def run_site_monitor_task(close_pool: bool = True) -> int:
+    logger.info("Starting site monitor task")
+    try:
+        with SiteMonitorTask() as task:  # type: ignore
+            task.run()  # type: ignore
+        return 0
+    except Exception as e:
+        logger.exception(f"Error running site monitor task: {e}")
+        return 1
+    finally:
+        if close_pool:
+            close_db_pool()
+
+
 def run_worker_mode() -> int:
     """
     Run in worker mode, scheduling tasks to run periodically.
@@ -697,6 +718,7 @@ def run_worker_mode() -> int:
         "contact_cleanup": partial(run_contact_cleanup_task, close_pool=False),
         "suggestion_cleanup": partial(run_suggestion_cleanup_task, close_pool=False),
         "affiliation_dns": partial(run_affiliation_dns_task, close_pool=False),
+        "site_monitor": partial(run_site_monitor_task, close_pool=False),
         "service_score_recalc": partial(
             run_service_score_recalc_task, close_pool=False
         ),
@@ -785,6 +807,8 @@ def main() -> int:
             return run_suggestion_cleanup_task(dry_run=args.dry_run)
         elif args.task == "affiliation-dns":
             return run_affiliation_dns_task()
+        elif args.task == "site-monitor":
+            return run_site_monitor_task()
         elif args.task == "legal-recheck":
             return run_legal_recheck_task()
         elif args.task == "scan-sweep":

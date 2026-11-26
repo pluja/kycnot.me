@@ -876,6 +876,7 @@ model Service {
   proofIdPattern          String?
 
   stats Stat[]
+  sites ServiceSite[]
 
   @@index([listedAt])
   @@index([approvedAt])
@@ -892,6 +893,69 @@ model Service {
   @@index([slug])
   @@index([previousSlugs])
   @@index([serviceVisibility])
+}
+
+enum SiteNetwork {
+  CLEARNET
+  ONION
+}
+
+enum SiteStatus {
+  UNKNOWN
+  UP
+  DOWN
+}
+
+enum SiteFront {
+  CLOUDFLARE
+  DDOS_GUARD
+}
+
+enum SiteTorAccess {
+  OPEN
+  CHALLENGE
+  BLOCKED
+}
+
+/// One address of a service that the site monitor visits. The worker owns
+/// these rows: it adds and removes them as the service URLs change.
+model ServiceSite {
+  id             Int              @id @default(autoincrement())
+  service        Service          @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  serviceId      Int
+  url            String
+  network        SiteNetwork
+  status         SiteStatus       @default(UNKNOWN)
+  /// When the current status began.
+  statusSince    DateTime?
+  /// Failed rounds in a row. One failure does not make a site DOWN.
+  failedRounds   Int              @default(0)
+  lastCheckedAt  DateTime?
+  /// What answers in front of the site. Null when nothing was recognised.
+  front          SiteFront?
+  /// The last answer was a challenge page, so nothing behind it was seen.
+  botWall        Boolean          @default(false)
+  /// How the clearnet address treats visitors who arrive through Tor.
+  torAccess      SiteTorAccess?
+  torCheckedAt   DateTime?
+  /// An onion address the site announces that the listing lacks.
+  announcedOnion String?
+  createdAt      DateTime         @default(now())
+  days           ServiceSiteDay[]
+
+  @@unique([serviceId, url])
+  @@index([status])
+}
+
+/// Checks and failures of one site on one UTC day: the uptime history.
+model ServiceSiteDay {
+  site     ServiceSite @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  siteId   Int
+  day      DateTime    @db.Date
+  checks   Int         @default(0)
+  failures Int         @default(0)
+
+  @@id([siteId, day])
 }
 
 /// Aggregate counters only.

@@ -29,6 +29,16 @@ services:
     env_file:
       - .env
 
+  # Outgoing Tor for the site monitor only. It runs apart from the Tor that serves the onion address, and no port is
+  # published: the proxy is reachable from this compose network alone.
+  tor-proxy:
+    image: ghcr.io/hundehausen/tor-hidden-service
+    restart: unless-stopped
+    environment:
+      SOCKS_BIND: 0.0.0.0
+    expose:
+      - "9050"
+
   crawl4ai:
     image: unclecode/crawl4ai:0.9.2
     expose:
