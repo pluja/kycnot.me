@@ -83,7 +83,8 @@ export function describeSortOrder(
     : `Sorted by the lowest ${currencyFromCode} required for the same ${currencyToCode} amount.`
 }
 
-const GUARANTEE_TERMS = 'if this provider breaks its own stated policies'
+const GUARANTEE_LIMITS =
+  "It does not cover anything the provider's own terms allow, such as an ID check under its KYC policy."
 
 export function describeGuaranteeCoverage(
   quote: QuoteGuaranteeInfo | null | undefined
@@ -103,14 +104,14 @@ export function describeGuaranteeCoverage(
   if (coveredPercent == null || !Number.isFinite(coveredPercent)) {
     return {
       percent: null,
-      tooltip: `Guarantee: this provider covers swaps ${GUARANTEE_TERMS}. It is set in BTC, so we can't tell how much of this swap it covers.`,
+      tooltip: `Guarantee against this provider scamming you. It is set in BTC, so we can't tell how much of this swap it covers. ${GUARANTEE_LIMITS}`,
     }
   }
 
   const roundedPercent = Math.min(100, Math.max(0, Math.round(coveredPercent)))
   return {
     percent: roundedPercent,
-    tooltip: `Guarantee: ${String(roundedPercent)}% of this swap is covered ${GUARANTEE_TERMS}.`,
+    tooltip: `Guarantee: ${String(roundedPercent)}% of this swap is protected against this provider scamming you. ${GUARANTEE_LIMITS}`,
   }
 }
 

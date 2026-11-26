@@ -220,7 +220,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: SWAP_FAQ_GUARANTEE_ID,
     group: 'guarantee',
     q: 'What is the guarantee shown on some providers?',
-    a: 'Some providers are covered by a guarantee made possible through our partnership with [OrangeFren](/service/orangefren). On the results page, those providers show a shield, with how much of your swap is covered when the pair includes Bitcoin. This is **not** blanket insurance for every bad outcome. It is only meant for cases where a covered exchange violates its own stated policies to the detriment of our user.',
+    a: 'Some providers are covered by a guarantee made possible through our partnership with [OrangeFren](/service/orangefren). On the results page, those providers show a shield, with how much of your swap is covered when the pair includes Bitcoin. It protects you against a covered exchange scamming you, that is, breaking its own stated policies to your detriment. It is **not** insurance for every bad outcome: anything the exchange’s own terms allow, such as an ID check under its KYC policy, is not covered.',
   },
   {
     group: 'guarantee',
