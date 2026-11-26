@@ -5,6 +5,7 @@ import { actions } from 'astro:actions'
 import { z } from 'astro:content'
 
 import SwapForm from '../../components/swap/SwapForm.astro'
+import SwapOtherAmounts from '../../components/swap/SwapOtherAmounts.astro'
 import SwapPopularPairs from '../../components/swap/SwapPopularPairs.astro'
 import SwapQuoteList from '../../components/swap/SwapQuoteList.astro'
 import SwapResultControls from '../../components/swap/SwapResultControls.astro'
@@ -18,6 +19,7 @@ import { zodParseQueryParamsStoringErrors } from '../../lib/parseUrlFilters'
 import {
   findBestRateServiceSlug,
   findMarketRate,
+  findOtherAmountOptions,
   formatSwapAmount,
   formatSwapRate,
   marketAmountFor,
@@ -129,6 +131,7 @@ const fetchedAt = new Date()
 const amountSide: 'receive' | 'send' =
   input.receiveAmount !== undefined && input.sendAmount === undefined ? 'receive' : 'send'
 const displayResult = sortSwapResults(filteredResult, input.sortBy, amountSide)
+const otherAmountOptions = findOtherAmountOptions(displayResult)
 
 const bestResult = displayResult.find((r) => r.quote !== null)
 const bestQuote = bestResult?.quote ?? null
@@ -307,6 +310,7 @@ const flipSendAmount = (() => {
                 currencyTo={toOption}
                 amountSide={amountSide}
                 marketAmount={marketAmount}
+                hasOtherAmounts={otherAmountOptions.length > 0}
               />
               {marketAmount !== null && (
                 <p class="mt-2 text-right text-[11px] text-day-500">
@@ -321,6 +325,14 @@ const flipSendAmount = (() => {
                   </a>
                 </p>
               )}
+              <SwapOtherAmounts
+                options={otherAmountOptions}
+                from={input.from}
+                to={input.to}
+                sendCode={fromOption.code}
+                sortBy={input.sortBy}
+                approvedOnly={input.approvedOnly}
+              />
             </>
           )}
         </div>

@@ -58,6 +58,8 @@ export type AggregatorResponse = {
         message: string
         type: 'error' | 'unavailable'
         kind: UnavailableKind | 'other'
+        /** The exchange's minimum (amount too low) or maximum (amount too high) send amount, when known. */
+        limit: number | null
       }
     }
 )
@@ -231,13 +233,14 @@ function toAggregatorResponse(r: QuoteResult, input: AggregatorRequest): Aggrega
         message: r.error.message,
         type: errorBucket(r.error),
         kind: errorKind(r.error),
+        limit: errorLimit(r.error),
       },
     }
   }
   return {
     serviceSlug: r.serviceSlug,
     quote: null,
-    error: { message: 'Empty result', type: 'error', kind: 'other' },
+    error: { message: 'Empty result', type: 'error', kind: 'other', limit: null },
   }
 }
 
@@ -261,6 +264,17 @@ function errorBucket(error: QuoteError): 'error' | 'unavailable' {
       return 'unavailable'
     default:
       return 'error'
+  }
+}
+
+function errorLimit(error: QuoteError): number | null {
+  switch (error.type) {
+    case QuoteError_Type.TYPE_AMOUNT_TOO_LOW:
+      return parseOptionalNumber(error.suggestedMin)
+    case QuoteError_Type.TYPE_AMOUNT_TOO_HIGH:
+      return parseOptionalNumber(error.suggestedMax)
+    default:
+      return null
   }
 }
 

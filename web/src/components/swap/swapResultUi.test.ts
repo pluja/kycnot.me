@@ -8,6 +8,7 @@ import {
   compareSwapAmounts,
   deriveMarketRate,
   findMarketRate,
+  findOtherAmountOptions,
   marketAmountFor,
   splitSharedPrefix,
   findBestRateServiceSlug,
@@ -133,6 +134,36 @@ test('findBestRateServiceSlug never picks an OTC chat quote', () => {
 
   assert.equal(findBestRateServiceSlug([otcTrader, instant], 'send'), 'instant')
   assert.equal(findBestRateServiceSlug([otcTrader], 'send'), null)
+})
+
+test('findOtherAmountOptions lists exchanges with known limits, closest first', () => {
+  const service = (name: string) => ({ name, imageUrl: null })
+  const options = findOtherAmountOptions([
+    {
+      serviceSlug: 'octoswap',
+      service: service('OctoSwap'),
+      error: { kind: 'amount-too-low', limit: 0.115 },
+    },
+    { serviceSlug: 'quickex', service: service('Quickex'), error: { kind: 'amount-too-low', limit: 0.0164 } },
+    { serviceSlug: 'etz-swap', service: service('ETZ Swap'), error: { kind: 'amount-too-high', limit: 8.2 } },
+    {
+      serviceSlug: 'unknown-limit',
+      service: service('Unknown'),
+      error: { kind: 'amount-too-low', limit: null },
+    },
+    {
+      serviceSlug: 'unsupported',
+      service: service('Unsupported'),
+      error: { kind: 'pair-unsupported', limit: null },
+    },
+    { serviceSlug: 'unlisted', service: null, error: { kind: 'amount-too-low', limit: 1 } },
+    { serviceSlug: 'quoted', service: service('Quoted'), error: null },
+  ])
+
+  assert.deepEqual(
+    options.map((option) => option.serviceSlug),
+    ['quickex', 'octoswap', 'etz-swap']
+  )
 })
 
 test('makeAlignedAmountFormatter pads every amount to the same decimals', () => {

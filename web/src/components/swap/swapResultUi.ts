@@ -35,6 +35,38 @@ type SortableSwapResult = {
     }
 )
 
+export type OtherAmountOption = {
+  serviceSlug: string
+  name: string
+  imageUrl: string | null
+  kind: 'amount-too-high' | 'amount-too-low'
+  /** The send amount this exchange starts at (too low) or stops at (too high). */
+  limit: number
+}
+
+// findOtherAmountOptions lists the exchanges that would quote this pair at another send
+// amount: those needing more first, smallest minimum first, then those needing less.
+export function findOtherAmountOptions(
+  results: {
+    serviceSlug: string
+    service: { name: string; imageUrl: string | null } | null
+    error: { kind: string; limit: number | null } | null
+  }[]
+): OtherAmountOption[] {
+  const options = results.flatMap(({ serviceSlug, service, error }): OtherAmountOption[] => {
+    const kind = error?.kind
+    const limit = error?.limit ?? null
+    if (!service || limit === null || (kind !== 'amount-too-low' && kind !== 'amount-too-high')) return []
+    return [{ serviceSlug, name: service.name, imageUrl: service.imageUrl, kind, limit }]
+  })
+  const needingMore = options.filter((option) => option.kind === 'amount-too-low')
+  const needingLess = options.filter((option) => option.kind === 'amount-too-high')
+  return [
+    ...needingMore.sort((left, right) => left.limit - right.limit),
+    ...needingLess.sort((left, right) => right.limit - left.limit),
+  ]
+}
+
 export function formatSwapAmount(value: number): string {
   return value.toLocaleString(undefined, { maximumFractionDigits: 8 })
 }

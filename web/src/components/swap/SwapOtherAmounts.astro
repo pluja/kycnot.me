@@ -1,0 +1,68 @@
+---
+import { Icon } from 'astro-icon/components'
+
+import { buildSwapUrl } from '../../lib/exchange/swapUrls'
+import MyPicture from '../MyPicture.astro'
+
+import { formatSwapAmount } from './swapResultUi'
+
+import type { OtherAmountOption, SwapSortBy } from './swapResultUi'
+
+type Props = {
+  options: OtherAmountOption[]
+  from: string
+  to: string
+  /** The code of the currency sent, which every limit is in. */
+  sendCode: string
+  sortBy: SwapSortBy
+  approvedOnly: boolean
+}
+
+const { options, from, to, sendCode, sortBy, approvedOnly } = Astro.props
+
+const rows = options.map((option) => {
+  const amount = `${formatSwapAmount(option.limit)} ${sendCode}`
+  return {
+    ...option,
+    label: option.kind === 'amount-too-low' ? `Minimum ${amount}` : `Maximum ${amount}`,
+    amount,
+    href: buildSwapUrl(from, to, { sendAmount: option.limit, sortBy, approvedOnly }),
+  }
+})
+---
+
+{
+  rows.length > 0 && (
+    <section class="mt-5" aria-labelledby="swap-other-amounts-heading">
+      <h3
+        id="swap-other-amounts-heading"
+        class="mb-2 text-[11px] font-semibold tracking-wider text-day-500 uppercase"
+      >
+        Available at a different amount
+      </h3>
+      <ul class="grid gap-1.5 sm:grid-cols-2">
+        {rows.map((row) => (
+          <li>
+            <a
+              href={row.href}
+              class="flex items-center gap-2.5 rounded-lg border border-night-600/70 bg-night-600/30 px-3 py-2 text-sm transition-colors hover:border-night-500 hover:bg-night-600/60"
+            >
+              <MyPicture
+                src={row.imageUrl}
+                fallback="service"
+                alt=""
+                class="size-6 shrink-0 rounded-md bg-night-800 object-contain p-0.5"
+                width={24}
+                height={24}
+              />
+              <span class="min-w-0 flex-1 truncate font-medium text-day-200">{row.name}</span>
+              <span class="shrink-0 text-xs text-day-400 tabular-nums">{row.label}</span>
+              <span class="sr-only">. Compare quotes at {row.amount}</span>
+              <Icon name="ri:arrow-right-line" class="size-3.5 shrink-0 text-day-500" aria-hidden="true" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
