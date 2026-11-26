@@ -114,6 +114,8 @@ const filteredResult = input.approvedOnly
   : result
 
 const RESULTS_ID = 'swap-results'
+const CONTROLS_ID = 'swap-result-controls'
+const fetchedAt = new Date()
 const amountSide: 'receive' | 'send' =
   input.receiveAmount !== undefined && input.sendAmount === undefined ? 'receive' : 'send'
 const displayResult = sortSwapResults(filteredResult, input.sortBy, amountSide)
@@ -236,7 +238,7 @@ const flipSendAmount = (() => {
               <div class="mb-4 flex size-16 items-center justify-center rounded-full bg-amber-500/10">
                 <Icon name="ri:tools-line" class="size-8 text-amber-300" />
               </div>
-              <h3 class="mb-1 font-title text-lg text-white">Quotes temporarily unavailable</h3>
+              <h2 class="mb-1 font-title text-lg text-white">Quotes temporarily unavailable</h2>
               <p class="max-w-sm text-sm text-day-400">
                 Rates aggregator is having trouble right now. Please try again in a few minutes.
               </p>
@@ -259,11 +261,32 @@ const flipSendAmount = (() => {
           ) : (
             <>
               <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <p class="text-sm text-day-400">
-                  <span class="font-semibold text-white tabular-nums">{quotesCount}</span>{' '}
-                  {quotesCount === 1 ? 'quote' : 'quotes'}
-                </p>
-                <SwapResultControls input={input} resultsId={RESULTS_ID} />
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <h2 class="text-day-400">
+                    <span class="font-semibold text-white tabular-nums">{quotesCount}</span>{' '}
+                    {quotesCount === 1 ? 'quote' : 'quotes'}
+                  </h2>
+                  <div class="flex items-center gap-1 text-day-500" aria-live="off">
+                    <Icon name="ri:time-line" class="size-4 shrink-0" aria-hidden="true" />
+                    <time datetime={fetchedAt.toISOString()} data-swap-fetched-at>
+                      Updated {fetchedAt.toISOString().slice(11, 16)} UTC
+                    </time>
+                    <button
+                      type="submit"
+                      form={CONTROLS_ID}
+                      title="Refresh quotes"
+                      class="flex size-7 cursor-pointer items-center justify-center rounded-md text-day-400 transition-colors hover:bg-night-600/70 hover:text-white"
+                    >
+                      <Icon
+                        name="ri:refresh-line"
+                        class="size-4 htmx-request:animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span class="sr-only">Refresh quotes</span>
+                    </button>
+                  </div>
+                </div>
+                <SwapResultControls id={CONTROLS_ID} input={input} resultsId={RESULTS_ID} />
               </div>
 
               <SwapQuoteList

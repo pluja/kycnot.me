@@ -10,6 +10,7 @@ document.addEventListener('astro:page-load', () => {
     wireDelegated()
   }
   armAutoload()
+  updateQuoteAges()
 })
 
 function wireDelegated() {
@@ -22,6 +23,8 @@ function wireDelegated() {
   // <details>.toggle does not bubble; capture phase still reaches it.
   document.addEventListener('toggle', onToggle, true)
   document.addEventListener('htmx:afterSettle', syncFormWithResults)
+  document.addEventListener('htmx:afterSettle', updateQuoteAges)
+  setInterval(updateQuoteAges, 10_000)
 }
 
 // Quotes load on the visitor's first interaction, never on page load alone:
@@ -71,6 +74,22 @@ function syncFormWithResults() {
 }
 
 const AMOUNT_INPUT_IDS = { send: 'swap-send', receive: 'swap-receive' } as const
+
+// updateQuoteAges turns the server's fetch time into how long ago that was. The age runs
+// from when this browser first saw the quotes, so a skewed device clock can't distort it.
+function updateQuoteAges() {
+  document.querySelectorAll<HTMLTimeElement>('time[data-swap-fetched-at]').forEach((time) => {
+    time.dataset.swapSeenAt ??= String(Date.now())
+    const seconds = Math.round((Date.now() - Number(time.dataset.swapSeenAt)) / 1000)
+    const label =
+      seconds < 15
+        ? 'Updated just now'
+        : seconds < 60
+          ? `Updated ${String(seconds)}s ago`
+          : `Updated ${String(Math.floor(seconds / 60))} min ago`
+    if (time.textContent !== label) time.textContent = label
+  })
+}
 
 function onClick(event: MouseEvent) {
   const target = event.target
