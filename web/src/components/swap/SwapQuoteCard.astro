@@ -6,13 +6,13 @@ import { getKycLevelInfo } from '../../constants/kycLevels'
 import { getVerificationStatusInfo } from '../../constants/verificationStatus'
 import { cn } from '../../lib/cn'
 import { getEventDisplay, pickPrimaryEvent } from '../../lib/eventKind'
-import { SWAP_FAQ_GUARANTEE_ID } from '../../lib/exchange/swapPageInfo'
 import { makeOverallScoreInfo } from '../../lib/overallScore'
 import Tooltip from '../Tooltip.astro'
 
 import SwapKycBadge from './SwapKycBadge.astro'
 import SwapQuoteComparison from './SwapQuoteComparison.astro'
 import SwapQuoteDetails from './SwapQuoteDetails.astro'
+import SwapQuoteGuarantee from './SwapQuoteGuarantee.astro'
 import SwapQuoteIncident from './SwapQuoteIncident.astro'
 import { SWAP_QUOTE_GRID } from './swapQuoteLayout'
 import SwapQuoteProvider from './SwapQuoteProvider.astro'
@@ -57,7 +57,7 @@ const Card = service ? 'details' : 'div'
 const Row = service ? 'summary' : 'div'
 
 const detailsToggleClass =
-  'inline-flex items-center gap-0.5 rounded-lg border border-night-500 py-1.5 pr-1.5 pl-2.5 text-xs font-medium text-day-300'
+  'inline-flex h-8 items-center gap-0.5 rounded-lg border border-transparent px-1.5 text-sm font-medium text-day-300 @4xl:h-auto @4xl:border-night-500 @4xl:py-1.5 @4xl:pr-1.5 @4xl:pl-2.5 @4xl:text-xs'
 ---
 
 <li>
@@ -70,7 +70,7 @@ const detailsToggleClass =
   >
     <Row
       class={cn(
-        'flex flex-col gap-2 rounded-xl px-3 py-2.5 group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-400',
+        'flex flex-col gap-2.5 rounded-xl px-3.5 py-3 group-open:rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-400 @4xl:py-2.5',
         SWAP_QUOTE_GRID,
         service &&
           'cursor-pointer list-none transition-colors hover:bg-night-500/25 [&::-webkit-details-marker]:hidden'
@@ -123,7 +123,9 @@ const detailsToggleClass =
               {
                 isBest ? (
                   <Tooltip text="The best quote for this swap" position="top">
-                    <span class="font-medium text-green-400">Best</span>
+                    <span class="font-medium text-green-400">
+                      Best<span class="@4xl:hidden"> rate</span>
+                    </span>
                   </Tooltip>
                 ) : (
                   <SwapQuoteComparison comparison={vsBest} referenceLabel="best" />
@@ -132,7 +134,7 @@ const detailsToggleClass =
             </div>
             {
               vsMarket && (
-                <div class="@4xl:order-7 @4xl:text-right">
+                <div class={cn(service ? 'hidden' : 'block', '@4xl:order-7 @4xl:block @4xl:text-right')}>
                   <SwapQuoteComparison comparison={vsMarket} referenceLabel="market" />
                 </div>
               )
@@ -141,109 +143,43 @@ const detailsToggleClass =
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 @4xl:contents">
-        <div class="flex min-w-0 items-center gap-2 @4xl:contents">
-          <div class="shrink-0 @4xl:order-2 @4xl:text-center">
-            {
-              scoreInfo && (
-                <Tooltip
-                  text={`${Math.round(service?.privacyScore ?? 0)}% Privacy | ${Math.round(service?.trustScore ?? 0)}% Trust`}
-                  position="top"
-                >
-                  <span
-                    class={cn(
-                      'inline-flex size-6 items-center justify-center rounded-sm text-xs font-bold text-black',
-                      scoreInfo.classNameBg
-                    )}
-                  >
-                    <span class="sr-only">Score</span>
-                    {scoreInfo.formattedScore}
-                  </span>
-                </Tooltip>
-              )
-            }
-          </div>
-
-          <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @4xl:order-3 @4xl:block">
-            {
-              kycInfo && (
-                <>
-                  <span class="inline-flex shrink-0 items-center gap-1.5">
-                    <span class="sr-only">KYC:</span>
-                    <Tooltip text={kycInfo.description || kycInfo.name} position="top">
-                      <SwapKycBadge kycInfo={kycInfo} kycSuffix={false} />
-                    </Tooltip>
-                  </span>
-                  <span class="text-xs text-day-400 @4xl:mt-1 @4xl:block @4xl:truncate">
-                    {kycInfo.summary}
-                  </span>
-                </>
-              )
-            }
-          </div>
-        </div>
-
-        <div class="flex grow items-center justify-between gap-3 @4xl:contents">
-          <div class="@4xl:order-4">
-            {
-              guarantee && (
-                <Tooltip text={guarantee.tooltip} position="top">
-                  <a
-                    href={`#${SWAP_FAQ_GUARANTEE_ID}`}
-                    class="inline-flex items-center gap-1.5 text-xs text-green-300 hover:text-green-200"
-                  >
-                    <Icon
-                      name="ri:shield-check-line"
-                      class="size-4 shrink-0 text-green-400"
-                      aria-hidden="true"
-                    />
-                    {guarantee.percent === null ? (
-                      <span class="@4xl:sr-only">Guarantee</span>
-                    ) : (
-                      <span>
-                        <span class="sr-only">Guarantee:</span>
-                        {guarantee.percent}%<span class="@4xl:hidden"> covered</span>
-                      </span>
-                    )}
-                  </a>
-                </Tooltip>
-              )
-            }
-          </div>
-
-          <div class="flex shrink-0 items-center justify-end gap-1.5 @4xl:order-8">
-            <a
-              href={makeSwapHref(item)}
-              target="_blank"
-              rel="nofollow noopener noreferrer"
-              class="inline-flex items-center gap-1 rounded-lg bg-green-500 px-3 py-1.5 text-xs font-bold text-black transition-colors hover:bg-green-400 focus-visible:ring-2 focus-visible:ring-green-300 focus-visible:outline-none"
-            >
-              Swap
-              <Icon name="ri:arrow-right-up-line" class="size-3" aria-hidden="true" />
-            </a>
-            {
-              service ? (
+      <div class={cn('items-center gap-2 @4xl:contents', service ? 'flex' : 'hidden')}>
+        <div class="flex shrink-0 @4xl:order-2 @4xl:justify-center">
+          {
+            scoreInfo && (
+              <Tooltip
+                text={`${Math.round(service?.privacyScore ?? 0)}% Privacy | ${Math.round(service?.trustScore ?? 0)}% Trust`}
+                position="top"
+                class="flex"
+              >
                 <span
                   class={cn(
-                    detailsToggleClass,
-                    'transition-colors group-hover:border-day-500/50 group-hover:text-white'
+                    'inline-flex size-6 items-center justify-center rounded-sm text-xs font-bold text-black',
+                    scoreInfo.classNameBg
                   )}
                 >
-                  Details
-                  <Icon
-                    name="ri:arrow-down-s-line"
-                    class="size-4 transition-[rotate] group-open:rotate-180"
-                    aria-hidden="true"
-                  />
+                  <span class="sr-only">Score</span>
+                  {scoreInfo.formattedScore}
                 </span>
-              ) : (
-                <span class={cn(detailsToggleClass, 'invisible hidden @4xl:inline-flex')} aria-hidden="true">
-                  Details
-                  <span class="size-4" />
+              </Tooltip>
+            )
+          }
+        </div>
+
+        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 @4xl:order-3 @4xl:block">
+          {
+            kycInfo && (
+              <>
+                <span class="inline-flex shrink-0 items-center gap-1.5">
+                  <span class="sr-only">KYC:</span>
+                  <Tooltip text={kycInfo.description || kycInfo.name} position="top" class="flex">
+                    <SwapKycBadge kycInfo={kycInfo} kycSuffix={false} />
+                  </Tooltip>
                 </span>
-              )
-            }
-          </div>
+                <span class="text-xs text-day-400 @4xl:mt-1 @4xl:block @4xl:truncate">{kycInfo.summary}</span>
+              </>
+            )
+          }
         </div>
       </div>
 
@@ -254,15 +190,64 @@ const detailsToggleClass =
             title={primaryEvent.title}
             display={getEventDisplay(primaryEvent)}
             moreCount={otherEvents.length}
-            class="-mx-3 -mb-2.5 rounded-b-[calc(var(--radius-xl)-1px)] group-open:rounded-none @4xl:order-9 @4xl:col-span-full @4xl:-mx-4 @4xl:mt-1"
+            class="-mx-3.5 -mb-2.5 @4xl:order-9 @4xl:col-span-full @4xl:-mx-4 @4xl:mt-1 @4xl:rounded-b-[calc(var(--radius-xl)-1px)] @4xl:group-open:rounded-none"
           />
         )
       }
+
+      <div
+        class="-mx-3.5 -mb-3 flex items-center justify-between gap-2 rounded-b-[calc(var(--radius-xl)-1px)] border-t border-night-500/60 bg-night-900/40 py-1.5 pr-2.5 pl-3.5 group-open:rounded-none @4xl:contents"
+      >
+        <div class="flex @4xl:order-4">
+          <SwapQuoteGuarantee guarantee={guarantee} />
+        </div>
+
+        <div
+          class="flex flex-row-reverse items-center gap-1 @4xl:order-8 @4xl:flex-row @4xl:justify-end @4xl:gap-1.5"
+        >
+          <a
+            href={makeSwapHref(item)}
+            target="_blank"
+            rel="nofollow noopener noreferrer"
+            class="inline-flex h-8 items-center gap-1 rounded-lg bg-green-500 px-4 text-sm font-bold text-black transition-colors hover:bg-green-400 focus-visible:ring-2 focus-visible:ring-green-300 focus-visible:outline-none @4xl:h-auto @4xl:px-3 @4xl:py-1.5 @4xl:text-xs"
+          >
+            Swap
+            <Icon name="ri:arrow-right-up-line" class="size-3.5 @4xl:size-3" aria-hidden="true" />
+          </a>
+          {
+            service ? (
+              <span
+                class={cn(
+                  detailsToggleClass,
+                  'transition-colors group-hover:text-white @4xl:group-hover:border-day-500/50'
+                )}
+              >
+                Details
+                <Icon
+                  name="ri:arrow-down-s-line"
+                  class="size-4 transition-[rotate] group-open:rotate-180"
+                  aria-hidden="true"
+                />
+              </span>
+            ) : (
+              <span class={cn(detailsToggleClass, 'invisible hidden @4xl:inline-flex')} aria-hidden="true">
+                Details
+                <span class="size-4" />
+              </span>
+            )
+          }
+        </div>
+      </div>
     </Row>
 
     {
       service && (
         <div class="border-t border-night-500/60 p-4 @4xl:px-5">
+          {vsMarket && (
+            <p class="mb-4 text-xs @4xl:hidden">
+              <SwapQuoteComparison comparison={vsMarket} referenceLabel="the market rate" />
+            </p>
+          )}
           <SwapQuoteDetails
             serviceSlug={service.slug}
             serviceName={service.name}

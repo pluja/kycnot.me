@@ -38,7 +38,7 @@ const controlSurfaceClass =
   hx-trigger="change, submit"
   hx-sync="this:replace"
   hx-indicator={`#${resultsId}`}
-  class="flex flex-wrap items-center gap-2"
+  class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center"
 >
   <input type="hidden" name="from" value={input.from} />
   <input type="hidden" name="to" value={input.to} />
@@ -61,7 +61,10 @@ const controlSurfaceClass =
     selectedValue={input.sortBy}
     selectProps={{
       'aria-label': 'Sort by',
-      class: cn(controlSurfaceClass, 'h-8 w-auto cursor-pointer py-0 pr-8 pl-2.5 text-xs font-medium'),
+      class: cn(
+        controlSurfaceClass,
+        'h-10 w-full cursor-pointer py-0 pr-8 pl-3 text-sm font-medium sm:h-8 sm:w-auto sm:pl-2.5 sm:text-xs'
+      ),
     }}
   />
 
@@ -69,7 +72,7 @@ const controlSurfaceClass =
     title="Only show providers our team has reviewed: Approved or Verified"
     class={cn(
       controlSurfaceClass,
-      'inline-flex h-8 items-center px-2.5 font-medium has-checked:border-green-500/40 has-checked:bg-green-500/10 [&_span]:text-xs'
+      'flex h-10 font-medium has-checked:border-green-500/40 has-checked:bg-green-500/10 sm:h-8 [&_label]:size-full [&_label]:px-3 sm:[&_label]:px-2.5 [&_span]:text-sm sm:[&_span]:text-xs [&>div]:flex-1'
     )}
   >
     <InputCheckbox name="approvedOnly" checked={input.approvedOnly}>
@@ -79,7 +82,7 @@ const controlSurfaceClass =
 
   <button
     type="submit"
-    class="h-8 rounded-lg bg-green-500 px-3 text-xs font-bold text-black transition-colors hover:bg-green-400 js:hidden"
+    class="col-span-2 h-10 rounded-lg bg-green-500 px-3 text-sm font-bold text-black transition-colors hover:bg-green-400 sm:h-8 sm:text-xs js:hidden"
   >
     Apply
   </button>

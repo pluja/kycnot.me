@@ -20,10 +20,8 @@ const coins = pair
   : null
 
 const promises = [
-  ...(exchangeCount > 0
-    ? [{ icon: 'ri:scales-3-line', label: `${String(exchangeCount)} exchanges compared` }]
-    : []),
-  { icon: 'ri:safe-2-line', label: 'We never hold your funds' },
+  ...(exchangeCount > 0 ? [{ icon: 'ri:scales-3-line', label: `${String(exchangeCount)} exchanges` }] : []),
+  { icon: 'ri:safe-2-line', label: 'We never hold funds' },
   { icon: 'ri:price-tag-3-line', label: 'No fees added' },
   { icon: 'ri:eye-off-line', label: 'No trackers' },
 ]
