@@ -2,10 +2,14 @@
 import { Icon } from 'astro-icon/components'
 
 import { cn } from '../../lib/cn'
-import { formatCurrencyLabel, SWAP_CHIPS_PAIRS } from '../../lib/exchange/swapPageInfo'
 import { buildSwapUrl, defaultSendAmountFor } from '../../lib/exchange/swapUrls'
 
+import type { SwapCurrencies } from '../../lib/exchange/swapCurrencies'
+import type { SwapPair } from '../../lib/exchange/swapPageInfo'
+
 type Props = {
+  pairs: SwapPair[]
+  byValue: SwapCurrencies['byValue']
   currentFrom: string
   currentTo: string
   sortBy: 'kyc' | 'rate' | 'score'
@@ -13,43 +17,60 @@ type Props = {
   class?: string
 }
 
-const { currentFrom, currentTo, sortBy, approvedOnly, class: className } = Astro.props
+const { pairs, byValue, currentFrom, currentTo, sortBy, approvedOnly, class: className } = Astro.props
+
+const chips = pairs.flatMap(({ from, to }) => {
+  const fromOption = byValue.get(from)
+  const toOption = byValue.get(to)
+  if (!fromOption || !toOption) return []
+  return [
+    {
+      href: buildSwapUrl(from, to, { sortBy, approvedOnly }),
+      sendAmount: defaultSendAmountFor(from),
+      isActive: from === currentFrom && to === currentTo,
+      coins: [fromOption, toOption],
+    },
+  ]
+})
 ---
 
 <nav
   id="swap-popular-pairs"
-  aria-label="Popular pairs"
+  aria-labelledby="swap-popular-pairs-label"
   class={cn(
-    '-mx-6 flex items-center gap-1 overflow-x-auto px-6 text-xs whitespace-nowrap [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0',
+    '-mx-6 flex items-center gap-1.5 overflow-x-auto px-6 text-xs whitespace-nowrap [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:justify-center sm:px-0',
     className
   )}
 >
-  <span class="mr-1 shrink-0 text-day-500">Popular:</span>
+  <span id="swap-popular-pairs-label" title="Popular pairs" class="mr-0.5 shrink-0 text-day-500">
+    <Icon name="ri:fire-line" class="size-4" aria-hidden="true" />
+    <span class="sr-only">Popular pairs</span>
+  </span>
   {
-    SWAP_CHIPS_PAIRS.map(({ from, to }) => {
-      const isActive = from === currentFrom && to === currentTo
-      return (
-        <a
-          href={buildSwapUrl(from, to, { sortBy, approvedOnly })}
-          data-swap-pair
-          data-swap-send-amount={defaultSendAmountFor(from)}
-          aria-current={isActive ? 'true' : undefined}
-          class={cn(
-            'group inline-flex shrink-0 items-center gap-0.5 rounded-sm px-1.5 py-0.5 font-title font-semibold transition-colors',
-            isActive ? 'bg-green-500/10 text-green-300' : 'text-day-300 hover:bg-night-800 hover:text-white'
-          )}
-        >
-          {formatCurrencyLabel(from)}
-          <Icon
-            name="ri:arrow-right-line"
-            class={cn(
-              'size-3 shrink-0 transition-colors',
-              isActive ? 'text-green-400' : 'text-day-600 group-hover:text-green-400'
+    chips.map((chip) => (
+      <a
+        href={chip.href}
+        data-swap-pair
+        data-swap-send-amount={chip.sendAmount}
+        aria-current={chip.isActive ? 'true' : undefined}
+        class={cn(
+          'inline-flex shrink-0 items-center gap-1 rounded-full border py-1 pr-2.5 pl-1.5 font-title font-semibold transition-colors',
+          chip.isActive
+            ? 'border-green-500/30 bg-green-500/10 text-green-300'
+            : 'border-night-700 bg-night-800 text-day-300 hover:border-night-500 hover:text-white'
+        )}
+      >
+        {chip.coins.map((coin, index) => (
+          <>
+            {index > 0 && (
+              <Icon name="ri:arrow-right-line" class="size-3 shrink-0 opacity-50" aria-hidden="true" />
             )}
-          />
-          {formatCurrencyLabel(to)}
-        </a>
-      )
-    })
+            <Icon name={coin.icon} class="size-3.5 shrink-0" aria-hidden="true" />
+            {coin.code}
+            {coin.network && <span class="text-[9px] font-medium opacity-60">{coin.network}</span>}
+          </>
+        ))}
+      </a>
+    ))
   }
 </nav>

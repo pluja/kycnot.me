@@ -6,6 +6,7 @@ import SwapPageFooter from '../../components/swap/SwapPageFooter.astro'
 import SwapPageHeader from '../../components/swap/SwapPageHeader.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
 import { getComparedExchanges } from '../../lib/exchange/comparedExchanges'
+import { getMostSwappedPairs } from '../../lib/exchange/popularSwapPairs'
 import { getSwapCurrencies } from '../../lib/exchange/swapCurrencies'
 import {
   buildBreadcrumbs,
@@ -48,6 +49,11 @@ if (!isHtmxRequest) {
 const comparedExchanges = isHtmxRequest
   ? []
   : await Astro.locals.banners.try('Failed to load the exchanges we compare', getComparedExchanges, [])
+const mostSwappedPairs = await Astro.locals.banners.try(
+  'Failed to load the most swapped pairs',
+  getMostSwappedPairs,
+  []
+)
 
 // Post-action renders are personalized (via the action-session cookie),
 // so they must not be cached. Anonymous landings render the same HTML
@@ -96,7 +102,7 @@ const schemas = [
   <div class="mx-auto max-w-5xl px-2 pb-12 sm:px-4">
     <SwapPageHeader pair={curatedPair} exchangeCount={comparedExchanges.length} />
 
-    <SwapFormAndResults quoteData={quoteData} />
+    <SwapFormAndResults quoteData={quoteData} mostSwappedPairs={mostSwappedPairs} />
 
     <SwapPageFooter pair={curatedPair} exchanges={comparedExchanges} />
   </div>

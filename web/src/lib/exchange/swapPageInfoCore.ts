@@ -147,6 +147,23 @@ export function findRelatedSwapPairs(pair: SwapPair, limit: number): SwapPair[] 
   )
 }
 
+// pickPopularPairs only reorders curated pairs: click counts come from unauthenticated /go/ links,
+// so they must not be able to put arbitrary pairs on the page. The shortlist fills any gap.
+export function pickPopularPairs(
+  mostSwapped: readonly SwapPair[],
+  isKnownCurrency: (value: string) => boolean,
+  limit: number
+): SwapPair[] {
+  const picked = new Map<string, SwapPair>()
+  for (const pair of [...mostSwapped, ...SWAP_CHIPS_PAIRS]) {
+    if (picked.size === limit) break
+    const key = `${pair.from}|${pair.to}`
+    if (!POPULAR_SWAP_PAIRS_SET.has(key) || !isKnownCurrency(pair.from) || !isKnownCurrency(pair.to)) continue
+    picked.set(key, pair)
+  }
+  return [...picked.values()]
+}
+
 export function buildOgImageProps(pair: SwapPair | null) {
   if (!pair) {
     return {

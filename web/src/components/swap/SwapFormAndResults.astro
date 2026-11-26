@@ -11,6 +11,7 @@ import SwapResultControls from '../../components/swap/SwapResultControls.astro'
 import { cn } from '../../lib/cn'
 import { type AggregatedResultWithService } from '../../lib/exchange/aggregator'
 import { getSwapCurrencies } from '../../lib/exchange/swapCurrencies'
+import { pickPopularPairs } from '../../lib/exchange/swapPageInfo'
 import { buildSwapUrl, defaultSendAmountFor } from '../../lib/exchange/swapUrls'
 import { zodParseQueryParamsStoringErrors } from '../../lib/parseUrlFilters'
 
@@ -24,6 +25,7 @@ import {
 } from './swapResultUi'
 
 import type { SwapQuoteInput } from '../../actions/swap'
+import type { SwapPair } from '../../lib/exchange/swapPageInfo'
 import type { HTMLAttributes } from 'astro/types'
 
 type QuoteData = {
@@ -35,14 +37,22 @@ type QuoteData = {
 type Props = HTMLAttributes<'div'> & {
   /** Action result from a POST submission. URL params only pre-fill the form; the aggregator only runs via the action. */
   quoteData?: QuoteData | null
+  mostSwappedPairs: SwapPair[]
 }
 
-const { class: className, quoteData, ...htmlProps } = Astro.props
+const { class: className, quoteData, mostSwappedPairs, ...htmlProps } = Astro.props
 
 const currencies = await getSwapCurrencies()
 if (currencies.degraded) {
   console.error('[swap] currency list degraded:', currencies.reason)
 }
+
+const POPULAR_PAIRS_SHOWN = 5
+const popularPairs = pickPopularPairs(
+  mostSwappedPairs,
+  (value) => currencies.byValue.has(value),
+  POPULAR_PAIRS_SHOWN
+)
 
 const coerceToKnownCurrency = (fallback: string) =>
   z
@@ -187,11 +197,13 @@ const flipSendAmount = (() => {
     />
 
     <SwapPopularPairs
+      pairs={popularPairs}
+      byValue={currencies.byValue}
       currentFrom={input.from}
       currentTo={input.to}
       sortBy={input.sortBy}
       approvedOnly={input.approvedOnly}
-      class="mt-2"
+      class="mt-2.5"
     />
   </div>
 

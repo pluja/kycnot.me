@@ -13,6 +13,7 @@ import {
   formatCurrencyLabel,
   hasUnknownSwapCurrency,
   lookupLabel,
+  pickPopularPairs,
   POPULAR_SWAP_PAIRS,
   resolveSwapPair,
   SWAP_CHIPS_PAIRS,
@@ -129,4 +130,38 @@ test('findRelatedSwapPairs puts the reverse swap first and skips the current pai
     assert.ok(!(candidate.from === 'ltc' && candidate.to === 'xmr'))
     assert.ok([candidate.from, candidate.to].some((slug) => slug === 'ltc' || slug === 'xmr'))
   }
+})
+
+test('pickPopularPairs orders curated pairs by swaps and ignores pairs outside the curated list', () => {
+  const known = new Set(['btc', 'xmr', 'ltc', 'eth', 'sol'])
+  const picked = pickPopularPairs(
+    [
+      { from: 'sol', to: 'xmr' },
+      { from: 'ltc', to: 'xmr' },
+      { from: 'eth', to: 'ltc' },
+      { from: 'ltc', to: 'xmr' },
+    ],
+    (value) => known.has(value),
+    3
+  )
+  assert.deepEqual(picked, [
+    { from: 'ltc', to: 'xmr' },
+    { from: 'eth', to: 'ltc' },
+    { from: 'btc', to: 'xmr' },
+  ])
+})
+
+test('pickPopularPairs skips pairs whose coins the page cannot quote', () => {
+  const picked = pickPopularPairs([{ from: 'eth', to: 'ltc' }], (value) => value !== 'ltc', 2)
+  assert.deepEqual(picked, [
+    { from: 'btc', to: 'xmr' },
+    { from: 'xmr', to: 'btc' },
+  ])
+})
+
+test('pickPopularPairs falls back to the curated shortlist without click data', () => {
+  assert.deepEqual(
+    pickPopularPairs([], () => true, SWAP_CHIPS_PAIRS.length),
+    [...SWAP_CHIPS_PAIRS]
+  )
 })
