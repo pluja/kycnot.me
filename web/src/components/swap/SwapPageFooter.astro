@@ -7,7 +7,6 @@ import {
   FAQ_ITEMS,
   findRelatedSwapPairs,
   formatCurrencyHumanName,
-  formatCurrencyLabel,
   lookupLabel,
   POPULAR_SWAP_PAIRS,
 } from '../../lib/exchange/swapPageInfo'
@@ -30,9 +29,8 @@ const toPairLink = (candidate: SwapPair) => ({
   href: buildSwapUrl(candidate.from, candidate.to),
   isCurrent: candidate.from === pair?.from && candidate.to === pair.to,
   coins: [candidate.from, candidate.to].map((slug) => ({
-    code: formatCurrencyLabel(slug),
-    name: formatCurrencyHumanName(slug),
-    icon: lookupLabel(slug).icon,
+    ...lookupLabel(slug),
+    humanName: formatCurrencyHumanName(slug),
   })),
 })
 const relatedPairs = pair ? findRelatedSwapPairs(pair, 4) : []
@@ -87,6 +85,7 @@ const faqGroups = FAQ_GROUPS.map((group) => ({
 }))
 
 const sectionHeadingClass = 'font-title text-lg font-bold text-white'
+const networkTagClass = 'text-[9px] font-medium opacity-60'
 const surfaceClass = 'rounded-xl border border-night-600/70 bg-night-600/70'
 ---
 
@@ -117,11 +116,12 @@ const surfaceClass = 'rounded-xl border border-night-600/70 bg-night-600/70'
                       )}
                       <Icon name={coin.icon} class="size-4 shrink-0" aria-hidden="true" />
                       {coin.code}
+                      {coin.network && <span class={networkTagClass}>{coin.network}</span>}
                     </>
                   ))}
                 </span>
                 <span class="text-xs text-day-400">
-                  {link.coins[0]?.name} to {link.coins[1]?.name}
+                  {link.coins[0]?.humanName} to {link.coins[1]?.humanName}
                 </span>
               </a>
             </li>
@@ -129,27 +129,46 @@ const surfaceClass = 'rounded-xl border border-night-600/70 bg-night-600/70'
         </ul>
       )
     }
-    <ul class={cn('flex flex-wrap gap-1.5', relatedLinks.length > 0 ? 'mt-3' : 'mt-4')}>
+    <ul
+      class={cn(
+        'grid grid-cols-1 gap-1.5 min-[22.5rem]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4',
+        relatedLinks.length > 0 ? 'mt-3' : 'mt-4'
+      )}
+    >
       {
         popularLinks.map((link) => (
-          <li>
+          <li class="min-w-0">
             <a
               href={link.href}
               aria-current={link.isCurrent ? 'page' : undefined}
               class={cn(
-                'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors',
+                'flex items-center gap-1 rounded-lg px-2 py-2 font-title text-xs font-semibold whitespace-nowrap transition-colors',
                 link.isCurrent
                   ? 'bg-green-500/15 text-green-300'
                   : 'bg-night-600/40 text-day-300 hover:bg-night-600 hover:text-white'
               )}
             >
-              {link.coins.map((coin, index) => (
-                <>
-                  {index > 0 && <span class="text-day-500">to</span>}
-                  <Icon name={coin.icon} class="size-3.5 shrink-0" aria-hidden="true" />
-                  {coin.code}
-                </>
-              ))}
+              <span class="contents" aria-hidden="true">
+                {link.coins.map((coin, index) => (
+                  <>
+                    {index > 0 && (
+                      <Icon
+                        name="ri:arrow-right-line"
+                        class="size-3 shrink-0 opacity-50"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <Icon name={coin.icon} class="size-3.5 shrink-0" aria-hidden="true" />
+                    {coin.code}
+                    {coin.network && <span class={networkTagClass}>{coin.network}</span>}
+                  </>
+                ))}
+              </span>
+              <span class="sr-only">
+                {link.coins
+                  .map((coin) => `${coin.code}${coin.network ? ` ${coin.network}` : ''} (${coin.name})`)
+                  .join(' to ')}
+              </span>
             </a>
           </li>
         ))
