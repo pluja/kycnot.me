@@ -342,6 +342,7 @@ void test('the users fact counts recent experiences and states the verdict', () 
     verdict: { label: 'Mostly positive', tone: 'good' },
     counts: summary.all,
     detail: '18 user experiences in 90 days',
+    reportsLabel: '18 reports in 90 days',
   })
   assert.equal(
     makeUsersFact({ ...summary, total: 0, recentLatestAt: null }, 90)?.detail,
@@ -359,6 +360,7 @@ void test('the users fact counts recent experiences and states the verdict', () 
     verdict: null,
     counts: twoPosts.all,
     detail: '2 user experiences in 90 days',
+    reportsLabel: '2 reports in 90 days',
   })
 })
 

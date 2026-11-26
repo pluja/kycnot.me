@@ -407,10 +407,12 @@ export function hasBeenReviewed(verificationStatus: VerificationStatus): boolean
 // makeUsersFact is what the safety answer says about recent user experiences, or null when there are none.
 export function makeUsersFact(summary: ExperienceSummaryData, windowDays: number) {
   if (!summary.latestAt) return null
-  const experiences = summary.total === 0 ? 'No' : summary.total.toLocaleString()
+  const count = summary.total === 0 ? 'No' : summary.total.toLocaleString()
+  const period = `in ${String(windowDays)} days`
   return {
     verdict: summaryVerdict(summary),
     counts: verdictCounts(summary).counts,
-    detail: `${experiences} user ${summary.total === 1 ? 'experience' : 'experiences'} in ${String(windowDays)} days`,
+    detail: `${count} user ${summary.total === 1 ? 'experience' : 'experiences'} ${period}`,
+    reportsLabel: `${count} ${summary.total === 1 ? 'report' : 'reports'} ${period}`,
   }
 }

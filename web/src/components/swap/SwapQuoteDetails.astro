@@ -183,17 +183,19 @@ const accessLinkClass =
               <a href={`${serviceUrl}#comments`} class="group/users block">
                 <span class="flex items-center gap-2">
                   {usersFact.verdict ? (
-                    <span class={cn('font-medium', verdictToneTextClass[usersFact.verdict.tone])}>
-                      {usersFact.verdict.label}
-                    </span>
+                    <>
+                      <span class={cn('font-medium', verdictToneTextClass[usersFact.verdict.tone])}>
+                        {usersFact.verdict.label}
+                      </span>
+                      <SentimentBar counts={usersFact.counts} class="h-1.5 w-10 shrink-0" />
+                    </>
                   ) : (
-                    <span class="text-day-200 group-hover/users:text-white">{usersFact.detail}</span>
+                    <span class="font-medium text-day-200 group-hover/users:text-white">Too few ratings</span>
                   )}
-                  <SentimentBar counts={usersFact.counts} class="h-1.5 w-10 shrink-0" />
                 </span>
-                {usersFact.verdict && (
-                  <span class="block text-day-500 group-hover/users:text-day-300">{usersFact.detail}</span>
-                )}
+                <span class="mt-0.5 block text-[11px] text-day-500 group-hover/users:text-day-300">
+                  {usersFact.reportsLabel}
+                </span>
               </a>
             </dd>
           </>
