@@ -133,9 +133,6 @@ const amountSide: 'receive' | 'send' =
 const displayResult = sortSwapResults(filteredResult, input.sortBy, amountSide)
 const otherAmountOptions = findOtherAmountOptions(displayResult)
 
-const bestResult = displayResult.find((r) => r.quote !== null)
-const bestQuote = bestResult?.quote ?? null
-
 const bestRateSlug = findBestRateServiceSlug(filteredResult, amountSide)
 const bestRateQuote = filteredResult.find((item) => item.serviceSlug === bestRateSlug)?.quote ?? null
 const estimate = bestRateQuote
@@ -179,7 +176,7 @@ function truncateTo2(value: number): number {
 const flipSendDefault = defaultSendAmountFor(input.to)
 const flipSendAmount = (() => {
   if (!quoteData) return flipSendDefault
-  const raw = amountSide === 'send' ? bestQuote?.amountReceived : input.receiveAmount
+  const raw = amountSide === 'send' ? bestRateQuote?.amountReceived : input.receiveAmount
   if (raw === undefined) return flipSendDefault
   const truncated = truncateTo2(raw)
   return truncated > 0 ? truncated : flipSendDefault
