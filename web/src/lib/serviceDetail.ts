@@ -1,4 +1,5 @@
 import { UNPUBLISHED_CASE_STATUSES } from './caseAccess'
+import { siteStatusSelect } from './siteStatus'
 
 import type { Prisma } from '@prisma/client'
 
@@ -6,7 +7,7 @@ import type { Prisma } from '@prisma/client'
 // factory rather than a plain const because two relations are scoped to the
 // viewer; passing `undefined` for a logged-out visitor would drop the filter
 // entirely and return every user's rows, so callers pass an explicit id.
-export function serviceDetailSelect(viewerId: number) {
+export function serviceDetailSelect(viewerId: number, now: Date) {
   return {
     id: true,
     slug: true,
@@ -31,6 +32,10 @@ export function serviceDetailSelect(viewerId: number) {
     serviceUrls: true,
     onionUrls: true,
     i2pUrls: true,
+    sites: {
+      select: siteStatusSelect(now),
+      orderBy: [{ network: 'asc' }, { id: 'asc' }],
+    },
     referral: true,
     imageUrl: true,
     listedAt: true,

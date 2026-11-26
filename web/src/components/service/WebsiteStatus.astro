@@ -1,0 +1,197 @@
+---
+import { Icon } from 'astro-icon/components'
+
+import { cn } from '../../lib/cn'
+import {
+  formatUptime,
+  isFreshlyChecked,
+  serviceReach,
+  UPTIME_WINDOW_DAYS,
+  uptimeCells,
+  uptimePercent,
+  type MonitoredSite,
+  type UptimeLevel,
+} from '../../lib/siteStatus'
+
+import type { HTMLAttributes } from 'astro/types'
+
+type Props = HTMLAttributes<'details'> & {
+  sites: MonitoredSite[]
+  now: Date
+}
+
+const { sites, now, class: className, ...htmlProps } = Astro.props
+
+const CELL_WIDTH = 3
+const CELL_GAP = 1
+const BAR_HEIGHT = 16
+
+// Tailwind cannot build class names from data, so each level's colour is spelled out once.
+const cellClass = {
+  none: 'fill-night-500',
+  up: 'fill-green-500',
+  degraded: 'fill-yellow-400',
+  down: 'fill-red-500',
+} satisfies Record<UptimeLevel, string>
+
+// Bad days are shorter as well as coloured, so the bar still reads without colour.
+const cellHeight = {
+  none: BAR_HEIGHT,
+  up: BAR_HEIGHT,
+  degraded: BAR_HEIGHT * 0.65,
+  down: BAR_HEIGHT * 0.35,
+} satisfies Record<UptimeLevel, number>
+
+function siteLabel(url: string) {
+  const hostname = new URL(url).hostname.replace(/^www\./, '')
+  return hostname.endsWith('.onion') ? `${hostname.slice(0, 10)}….onion` : hostname
+}
+
+const cellTitle = ({ day, checks, failures }: { day: string; checks: number; failures: number }) => {
+  if (checks === 0) return `${day}: not checked`
+  if (failures === 0) return `${day}: up at every check`
+  return `${day}: ${failures.toLocaleString('en')} of ${checks.toLocaleString('en')} checks failed`
+}
+
+// Times are written in UTC: the page is rendered on the server, which cannot know the reader's time zone.
+function formatSince(date: Date) {
+  const isToday = date.toISOString().slice(0, 10) === now.toISOString().slice(0, 10)
+  const day = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date)
+  if (!isToday) return day
+  const time = new Intl.DateTimeFormat('en', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'UTC',
+  }).format(date)
+  return `${time} UTC today`
+}
+
+const reach = serviceReach(sites, now)
+const rows = sites
+  .filter((site) => isFreshlyChecked(site, now))
+  .map((site) => {
+    const cells = uptimeCells(site.days, now)
+    const percent = uptimePercent(cells)
+    const badDays = cells.filter((cell) => cell.failures > 0).length
+    return {
+      label: siteLabel(site.url),
+      status: site.status as Exclude<MonitoredSite['status'], 'UNKNOWN'>,
+      statusSince: site.statusSince,
+      cells,
+      uptime: percent === null ? null : formatUptime(percent),
+      barLabel:
+        percent === null
+          ? 'No checks recorded yet'
+          : `Up at ${formatUptime(percent)} of checks over the last ${UPTIME_WINDOW_DAYS} days, ${badDays} ${badDays === 1 ? 'day' : 'days'} with failed checks`,
+    }
+  })
+---
+
+{
+  (reach.state === 'partial' || reach.state === 'down') && (
+    <details class={cn('group/status text-sm', className)} {...htmlProps}>
+      {/* Laid out like the support row under it: a small label, then the facts. */}
+      <summary class="flex w-fit cursor-pointer list-none flex-wrap items-center gap-y-1.5 rounded-sm focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:outline-none max-sm:gap-x-3 [&::-webkit-details-marker]:hidden [&>span+span]:before:mx-2.5 [&>span+span]:before:text-day-600 [&>span+span]:before:content-['·'] max-sm:[&>span+span]:before:hidden">
+        <span class="font-title text-xs leading-none font-bold tracking-wider text-day-500 uppercase">
+          Website
+        </span>
+        <span class="flex min-w-0 items-center">
+          {/* Inline, so on a phone the arrow stays behind the last word when the text wraps. */}
+          <span class="min-w-0 text-day-300">
+            <Icon
+              name="ri:wifi-off-line"
+              class={cn(
+                'mr-1.5 inline-block size-4 align-[-0.2em]',
+                reach.state === 'down' ? 'text-red-400' : 'text-yellow-400'
+              )}
+            />
+            {reach.state === 'partial' && (
+              <>
+                {`${reach.downCount.toString()} of ${reach.checkedCount.toString()} `}
+                <span class="max-sm:hidden">addresses </span>
+                {'not responding'}
+              </>
+            )}
+            {reach.state === 'down' && (
+              <>
+                Not responding
+                {reach.since && (
+                  <>
+                    {' '}
+                    since <time datetime={reach.since.toISOString()}>{formatSince(reach.since)}</time>
+                  </>
+                )}
+              </>
+            )}
+            <Icon
+              name="ri:arrow-down-s-line"
+              class="ml-0.5 inline-block size-4 align-[-0.2em] text-day-500 transition-transform group-open/status:rotate-180 sm:hidden"
+            />
+          </span>
+        </span>
+        <span class="flex items-center max-sm:hidden">
+          <span class="inline-flex items-center gap-1 text-day-400 underline decoration-night-500 underline-offset-4 transition-colors group-hover/status:text-white group-hover/status:decoration-day-400">
+            Uptime
+            <Icon
+              name="ri:arrow-down-s-line"
+              class="size-4 shrink-0 transition-transform group-open/status:rotate-180"
+            />
+          </span>
+        </span>
+      </summary>
+
+      <div class="mt-3 max-w-xl rounded-lg border border-night-600 bg-night-800 p-3">
+        <ul class="space-y-3">
+          {rows.map((row) => (
+            <li>
+              <div class="mb-1 flex items-baseline justify-between gap-3 text-xs">
+                <span class="flex min-w-0 items-center gap-1.5 font-medium text-day-200">
+                  {row.status === 'DOWN' ? (
+                    <Icon name="ri:wifi-off-line" class="size-3.5 shrink-0 text-red-300" />
+                  ) : (
+                    <span class="size-1.5 shrink-0 rounded-full bg-green-400" aria-hidden="true" />
+                  )}
+                  <span class="truncate">{row.label}</span>
+                  {row.status === 'DOWN' && (
+                    <span class="shrink-0 font-normal text-red-300">not responding</span>
+                  )}
+                </span>
+                {row.uptime && <span class="shrink-0 text-day-400">{row.uptime}</span>}
+              </div>
+              <svg
+                role="img"
+                aria-label={row.barLabel}
+                viewBox={`0 0 ${UPTIME_WINDOW_DAYS * (CELL_WIDTH + CELL_GAP) - CELL_GAP} ${BAR_HEIGHT}`}
+                preserveAspectRatio="none"
+                class="block h-4 w-full"
+              >
+                {row.cells.map((cell, index) => (
+                  <rect
+                    x={index * (CELL_WIDTH + CELL_GAP)}
+                    y={BAR_HEIGHT - cellHeight[cell.level]}
+                    width={CELL_WIDTH}
+                    height={cellHeight[cell.level]}
+                    rx="1"
+                    class={cellClass[cell.level]}
+                  >
+                    <title>{cellTitle(cell)}</title>
+                  </rect>
+                ))}
+              </svg>
+            </li>
+          ))}
+        </ul>
+        <p class="mt-3 text-xs text-day-500">
+          Last {UPTIME_WINDOW_DAYS} days.{' '}
+          <a
+            href="/docs/scores#website-uptime-and-checks"
+            class="underline decoration-night-500 underline-offset-2 hover:text-day-300"
+          >
+            How we check
+          </a>
+        </p>
+      </div>
+    </details>
+  )
+}

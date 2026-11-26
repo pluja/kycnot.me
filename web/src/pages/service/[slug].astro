@@ -26,6 +26,7 @@ import ServiceTimeline from '../../components/service/ServiceTimeline.astro'
 import TosReviewSection from '../../components/service/TosReviewSection.astro'
 import TosSummaryCard from '../../components/service/TosSummaryCard.astro'
 import UnreviewedNotice from '../../components/service/UnreviewedNotice.astro'
+import WebsiteStatus from '../../components/service/WebsiteStatus.astro'
 import ServiceLinkButton from '../../components/ServiceLinkButton.astro'
 import SwapCTA from '../../components/swap/SwapCTA.astro'
 import TimeFormatted from '../../components/TimeFormatted.astro'
@@ -61,6 +62,7 @@ import { prisma } from '../../lib/prisma'
 import { makeLoginUrl } from '../../lib/redirectUrls'
 import { KYCNOTME_SCHEMA_MINI } from '../../lib/schema'
 import {
+  attributeAnchor,
   checkAnchor,
   hasBeenReviewed,
   makeKycAnswer,
@@ -73,6 +75,7 @@ import { isEmbeddableBadgeStatus } from '../../lib/serviceBadges'
 import { serviceDetailSelect } from '../../lib/serviceDetail'
 import { makeServiceReview } from '../../lib/serviceSchema'
 import { getServiceVerificationOverview } from '../../lib/serviceVerification'
+import { isNotResponding, siteFrontAttributeSlug, siteFrontNames, siteFronts } from '../../lib/siteStatus'
 import { transformCase } from '../../lib/strings'
 import { formatDateShort } from '../../lib/timeAgo'
 import { isTosReviewable } from '../../lib/tosHighlights'
@@ -105,7 +108,7 @@ const [service, dbNotificationPreferences] = await Astro.locals.banners.tryMany(
           slug,
           serviceVisibility: { in: visibleStatuses },
         },
-        select: serviceDetailSelect(user?.id ?? -1),
+        select: serviceDetailSelect(user?.id ?? -1, now),
       }),
     null,
   ],
@@ -587,13 +590,19 @@ const serviceReview =
 const registrationCountry = service.registrationCountryCode
   ? getCountryInfo(service.registrationCountryCode)
   : null
-type ServiceFact = { text: string; icon: string }
+type ServiceFact = { text: string; icon: string; iconClass?: string; href?: string }
 // The country goes last: on phones the row is cut to one line, and it is the fact to lose.
 const serviceFactCandidates: (ServiceFact | false | null)[] = [
   service.operatingSince && {
     text: formatDistanceToNowStrict(service.operatingSince, { roundingMethod: 'floor' }),
     icon: 'ri:cake-2-line',
   },
+  ...siteFronts(service.sites).map((front) => ({
+    text: `Behind ${siteFrontNames[front]}`,
+    icon: front === 'CLOUDFLARE' ? 'cloudflare' : 'ri:shield-line',
+    iconClass: front === 'CLOUDFLARE' ? 'text-[#f38020]' : undefined,
+    href: `#${attributeAnchor(siteFrontAttributeSlug(front))}`,
+  })),
   registrationCountry && { text: registrationCountry.name, icon: 'ri:map-pin-line' },
 ]
 const serviceFacts = serviceFactCandidates.filter((fact): fact is ServiceFact => !!fact)
@@ -1006,12 +1015,20 @@ const showsSingleThread = Astro.url.searchParams.has('comment')
               />
             </li>
           )}
-          {serviceFacts.map((fact) => (
-            <li class="flex shrink-0 items-center gap-1.5">
-              <Icon name={fact.icon} class="size-4 shrink-0 text-day-500" />
-              {fact.text}
-            </li>
-          ))}
+          {serviceFacts.map((fact) => {
+            const FactTag = fact.href ? 'a' : 'span'
+            return (
+              <li class="flex shrink-0">
+                <FactTag
+                  href={fact.href}
+                  class={cn('flex items-center gap-1.5', fact.href && 'hover:text-day-200')}
+                >
+                  <Icon name={fact.icon} class={cn('size-4 shrink-0 text-day-500', fact.iconClass)} />
+                  {fact.text}
+                </FactTag>
+              </li>
+            )
+          })}
         </ul>
       )
     }
@@ -1027,12 +1044,15 @@ const showsSingleThread = Astro.url.searchParams.has('comment')
               referral={service.referral}
               isScam={service.verificationStatus === 'VERIFICATION_FAILED'}
               archived={service.serviceVisibility === 'ARCHIVED'}
+              notResponding={service.sites.some((site) => site.url === url && isNotResponding(site, now))}
             />
           </li>
         ))}
       </ul>
     )
   }
+
+  <WebsiteStatus sites={service.sites} now={now} class="mt-4 pl-1" />
 
   {
     service.contactMethods.length > 0 && (

@@ -8,9 +8,18 @@ import { kycLevels } from '../constants/kycLevels'
 import { serviceVisibilitiesById } from '../constants/serviceVisibility'
 import { READ_MORE_SENTENCE_LINK, verificationStatusesByValue } from '../constants/verificationStatus'
 
+import {
+  bestTorAccess,
+  formatUptime,
+  siteFrontAttributeSlug,
+  siteFrontNames,
+  siteFronts,
+  UPTIME_WINDOW_DAYS,
+  uptimePercent,
+} from './siteStatus'
 import { formatDaysAgo } from './timeAgo'
 
-import type { Prisma } from '@prisma/client'
+import type { Prisma, SiteFront, SiteTorAccess } from '@prisma/client'
 
 type NonDbAttribute = Prisma.AttributeGetPayload<{
   select: {
@@ -48,12 +57,44 @@ type NonDbAttributeFull = NonDbAttribute & {
         operatingSince: true
         registrationCountryCode: true
         registeredCompanyName: true
+        sites: {
+          select: {
+            network: true
+            front: true
+            torAccess: true
+            days: { select: { checks: true; failures: true } }
+          }
+        }
       }
     }>
   ) => Partial<Pick<NonDbAttribute, 'description' | 'title'>> & {
     show: boolean
   }
 }
+
+const torAccessAttributes = {
+  OPEN: {
+    slug: 'loads-over-tor',
+    title: 'Loads over Tor',
+    type: 'GOOD',
+    description:
+      'Our monitor opened the regular website through Tor with no block and no bot check. We test this every day.',
+  },
+  CHALLENGE: {
+    slug: 'bot-check-for-tor-visitors',
+    title: 'Bot check for Tor visitors',
+    type: 'WARNING',
+    description:
+      'Visitors who arrive through Tor get a bot check before the regular website loads. We test this every day from several Tor exits.',
+  },
+  BLOCKED: {
+    slug: 'blocks-tor-visitors',
+    title: 'Blocks Tor visitors',
+    type: 'WARNING',
+    description:
+      'The regular website refused our visits through Tor. We test this every day from several Tor exits.',
+  },
+} satisfies Record<SiteTorAccess, Pick<NonDbAttribute, 'description' | 'slug' | 'title' | 'type'>>
 
 export const nonDbAttributes: NonDbAttributeFull[] = [
   {
@@ -321,6 +362,57 @@ export const nonDbAttributes: NonDbAttributeFull[] = [
       }
     },
   },
+  {
+    slug: 'website-uptime',
+    title: 'Website uptime',
+    type: 'INFO',
+    category: 'TRUST',
+    description: `How often the website answered our checks over the last ${String(UPTIME_WINDOW_DAYS)} days. We visit it every 10 minutes.`,
+    privacyPoints: 0,
+    trustPoints: 0,
+    links: [],
+    customize: (service) => {
+      // The first address is the main one: clearnet when the service has it, its onion otherwise.
+      const days = service.sites[0]?.days ?? []
+      const percent = uptimePercent(days)
+      if (percent === null) return { show: false }
+      const badDays = days.filter((day) => day.failures > 0).length
+      return {
+        show: true,
+        title: `${formatUptime(percent)} uptime`,
+        description: `The website answered **${formatUptime(percent)}** of our checks over the last ${String(UPTIME_WINDOW_DAYS)} days, with failed checks on ${String(badDays)} ${badDays === 1 ? 'day' : 'days'}. We visit it every 10 minutes.`,
+      }
+    },
+  },
+  ...Object.entries(siteFrontNames).map(
+    ([front, name]): NonDbAttributeFull => ({
+      slug: siteFrontAttributeSlug(front as SiteFront),
+      title: `Behind ${name}`,
+      type: 'WARNING',
+      category: 'PRIVACY',
+      description: `This website loads through ${name}, which can read everything you send to it, logins included. Our monitor saw it on its last visit.`,
+      privacyPoints: 0,
+      trustPoints: 0,
+      links:
+        front === 'CLOUDFLARE'
+          ? [{ url: '/?website=no-cloudflare', label: 'Search without this', icon: 'ri:search-line' }]
+          : [],
+      customize: (service) => ({ show: siteFronts(service.sites).includes(front as SiteFront) }),
+    })
+  ),
+  ...Object.entries(torAccessAttributes).map(
+    ([access, attribute]): NonDbAttributeFull => ({
+      ...attribute,
+      category: 'PRIVACY',
+      privacyPoints: 0,
+      trustPoints: 0,
+      links:
+        access === 'OPEN'
+          ? [{ url: '/?website=tor', label: 'Search with this', icon: 'ri:search-line' }]
+          : [],
+      customize: (service) => ({ show: bestTorAccess(service.sites) === access }),
+    })
+  ),
 ]
 
 export function sortAttributes<
