@@ -16,6 +16,7 @@ import {
   verificationStatusesZodEnumBySlug,
   verificationStatusSlugToId,
 } from '../constants/verificationStatus'
+import { getWebsiteCheckInfo, websiteChecks } from '../constants/websiteChecks'
 import BaseLayout from '../layouts/BaseLayout.astro'
 import { areEqualArraysWithoutOrder, zodEnumFromConstant } from '../lib/arrays'
 import { findServicesBySimilarity } from '../lib/findServicesBySimilarity'
@@ -37,6 +38,7 @@ import {
 import { isIndexableSearch } from '../lib/searchIndexing'
 import { makeSearchMetaDescription, makeSearchTitle } from '../lib/searchSeo'
 import { serviceListItemSelect } from '../lib/serviceListItem'
+import { freshSince, serviceReach } from '../lib/siteStatus'
 import { dailySortSeed } from '../lib/sortSeed'
 import { siteOrigin } from '../lib/urls'
 
@@ -116,6 +118,7 @@ const {
     'sort-seed': z.string().default(dailySortSeed()),
     'max-kyc': z.coerce.number().int().min(0).max(4).default(4),
     networks: z.array(zodEnumFromConstant(networks, 'slug')),
+    website: z.array(zodEnumFromConstant(websiteChecks, 'slug')),
     attr: z
       .record(z.coerce.number().int().positive(), zodEnumFromConstant(attributeOptions, 'value'))
       .optional(),
@@ -181,6 +184,8 @@ const groupedAttributes = groupBy(
   'value'
 )
 
+const now = new Date()
+
 const servicesQMatch = filters.q ? await findServicesBySimilarity(filters.q) : null
 
 const where = {
@@ -200,6 +205,7 @@ const where = {
     lte: filters['max-kyc'],
   },
   AND: [
+    ...filters.website.map((slug) => getWebsiteCheckInfo(slug).where(freshSince(now))),
     ...(filters.networks.length
       ? [
           {
@@ -288,6 +294,7 @@ const [categories, [services, totalServices], countCommunityOnly, attributes] =
               id: true,
               serviceVisibility: true,
               verificationStatus: true,
+              sites: { select: { status: true, statusSince: true, lastCheckedAt: true } },
               ...(Object.fromEntries(sortOptions.map((option) => [option.orderBy.key, true])) as Record<
                 (typeof sortOptions)[number]['orderBy']['key'],
                 true
@@ -313,11 +320,13 @@ const [categories, [services, totalServices], countCommunityOnly, attributes] =
             ...(filters.q ? (['similarityScore'] as const) : ([] as const)),
             (service) => (service.verificationStatus === 'VERIFICATION_FAILED' ? 1 : 0),
             (service) => (service.serviceVisibility === 'ARCHIVED' ? 1 : 0),
+            (service) => (serviceReach(service.sites, now).state === 'down' ? 1 : 0),
             sortIteratee,
             () => rng(),
           ],
           [
             ...(filters.q ? (['desc'] as const) : ([] as const)),
+            'asc',
             'asc',
             'asc',
             selectedSort.orderBy.direction,
@@ -345,12 +354,14 @@ const [categories, [services, totalServices], countCommunityOnly, attributes] =
             ...(filters.q ? (['similarityScore'] as const) : ([] as const)),
             (service) => (service.verificationStatus === 'VERIFICATION_FAILED' ? 1 : 0),
             (service) => (service.serviceVisibility === 'ARCHIVED' ? 1 : 0),
+            (service) => (serviceReach(service.sites, now).state === 'down' ? 1 : 0),
             sortIteratee,
             // Now we can shuffle indeternimistically, because the pagination was already applied
             () => Math.random(),
           ],
           [
             ...(filters.q ? (['desc'] as const) : ([] as const)),
+            'asc',
             'asc',
             'asc',
             selectedSort.orderBy.direction,
@@ -422,6 +433,7 @@ const canonicalSearchParamAllowlist = new Set([
   'max-kyc',
   'attribute-mode',
   'networks',
+  'website',
   'min-score',
   'page',
   'q',

@@ -18,6 +18,8 @@ import type { HTMLAttributes } from 'astro/types'
 type Props = HTMLAttributes<'article'> & {
   inlineIcons?: boolean
   withoutLink?: boolean
+  // notResponding marks a service the site monitor cannot reach at any address.
+  notResponding?: boolean
   service: Prisma.ServiceGetPayload<{
     select: {
       name: true
@@ -43,6 +45,7 @@ type Props = HTMLAttributes<'article'> & {
 
 const {
   inlineIcons = false,
+  notResponding = false,
   service: {
     name,
     slug,
@@ -145,6 +148,20 @@ const kycLevelInfo = getKycLevelInfo(`${kycLevel}`)
                     'inline-block size-6 shrink-0 rounded-lg p-1 align-[-0.37em]',
                     serviceVisibilitiesById.ARCHIVED.iconClass
                   )}
+                />
+              </Tooltip>
+            )
+          }{
+            notResponding && (
+              <Tooltip
+                text="Website not responding"
+                position="right"
+                class="-my-2 shrink-0 whitespace-nowrap"
+              >
+                <Icon
+                  is:inline={inlineIcons}
+                  name="ri:wifi-off-line"
+                  class="inline-block size-6 shrink-0 rounded-lg p-1 align-[-0.37em] text-red-400"
                 />
               </Tooltip>
             )

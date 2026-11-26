@@ -7,6 +7,7 @@ import { cn } from '../lib/cn'
 import { pluralize } from '../lib/pluralize'
 import { defaultViewOption, viewOptions } from '../lib/searchFiltersOptions'
 import { makeSearchHeading } from '../lib/searchSeo'
+import { serviceReach } from '../lib/siteStatus'
 import { createPageUrl, urlWithParams } from '../lib/urls'
 
 import Button from './Button.astro'
@@ -68,6 +69,8 @@ const {
   attributeOptions,
   ...divProps
 } = Astro.props
+
+const now = new Date()
 
 const exchangeCategorySlugs: readonly string[] = ['exchange', 'cex', 'dex', 'aggregator']
 const hasExchangeFilter = filters.categories.some((c) => exchangeCategorySlugs.includes(c))
@@ -339,6 +342,7 @@ const searchHeading = makeSearchHeading({
               totalPages={totalPages}
               sort={filters.sort}
               sortSeed={sortSeed}
+              now={now}
               inlineIcons={inlineIcons}
             />
           </>
@@ -357,7 +361,11 @@ const searchHeading = makeSearchHeading({
                     }
                   : {})}
               >
-                <ServiceCard inlineIcons={inlineIcons} service={service} />
+                <ServiceCard
+                  inlineIcons={inlineIcons}
+                  service={service}
+                  notResponding={serviceReach(service.sites, now).state === 'down'}
+                />
               </li>
             ))}
           </ol>

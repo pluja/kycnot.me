@@ -9,6 +9,7 @@ import { cn } from '../lib/cn'
 import { buildGoHref, serviceOutboundUrl } from '../lib/goLink'
 import { makeOverallScoreInfo } from '../lib/overallScore'
 import { defaultSortOption } from '../lib/searchFiltersOptions'
+import { serviceReach } from '../lib/siteStatus'
 import { createPageUrl, urlWithParams } from '../lib/urls'
 
 import MyPicture from './MyPicture.astro'
@@ -26,10 +27,11 @@ type Props = {
   totalPages: number
   sort: string
   sortSeed: string
+  now: Date
   inlineIcons?: boolean
 }
 
-const { services, currentPage, totalPages, sort, sortSeed, inlineIcons = false } = Astro.props
+const { services, currentPage, totalPages, sort, sortSeed, now, inlineIcons = false } = Astro.props
 
 // On desktop the wrapper is `overflow-visible`, so the header can stick to the
 // viewport (under the navbar) without an inner scrollbar. On mobile the wrapper
@@ -144,6 +146,7 @@ const headers = {
           const hasTor = onionUrl !== undefined && !isArchived
           const websiteUrl = isArchived ? undefined : service.serviceUrls[0]
           const statusIcon = getServiceStatusIcon(service.verificationStatus)
+          const isNotResponding = serviceReach(service.sites, now).state === 'down'
 
           return (
             <tr
@@ -197,6 +200,15 @@ const headers = {
                         is:inline={inlineIcons}
                         name={serviceVisibilitiesById.ARCHIVED.icon}
                         class={cn('size-4 shrink-0', serviceVisibilitiesById.ARCHIVED.iconClass)}
+                      />
+                    </Tooltip>
+                  )}
+                  {isNotResponding && (
+                    <Tooltip text="Website not responding" position="right">
+                      <Icon
+                        is:inline={inlineIcons}
+                        name="ri:wifi-off-line"
+                        class="size-4 shrink-0 text-red-400"
                       />
                     </Tooltip>
                   )}

@@ -16,6 +16,7 @@ export const serviceListItemSelect = {
   serviceUrls: true,
   referral: true,
   onionUrls: true,
+  sites: { select: { status: true, statusSince: true, lastCheckedAt: true } },
   categories: {
     select: {
       name: true,

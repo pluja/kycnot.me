@@ -6,6 +6,7 @@ import { currencies } from '../constants/currencies'
 import { kycLevels } from '../constants/kycLevels'
 import { networks } from '../constants/networks'
 import { verificationStatuses } from '../constants/verificationStatus'
+import { websiteChecks } from '../constants/websiteChecks'
 
 import type { Prisma } from '@prisma/client'
 
@@ -214,6 +215,7 @@ export function makeSearchFiltersOptions({
     sort: sortOptions,
     modeOptions,
     network: networks,
+    website: websiteChecks,
     verification: verificationStatuses,
     attributesByCategory,
     kycLevels,

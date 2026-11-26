@@ -4,6 +4,7 @@ import { orderBy } from 'lodash-es'
 import { getCurrencyInfo } from '../constants/currencies'
 import { getNetworkInfo } from '../constants/networks'
 import { getVerificationStatusInfo } from '../constants/verificationStatus'
+import { getWebsiteCheckInfo } from '../constants/websiteChecks'
 import { areEqualArraysWithoutOrder } from '../lib/arrays'
 import { cn } from '../lib/cn'
 import { transformCase } from '../lib/strings'
@@ -108,6 +109,21 @@ const {
           icon={networkOption.icon}
           searchParamName="networks"
           searchParamValue={network}
+          inlineIcons={inlineIcons}
+        />
+      )
+    })
+  }
+  {
+    filters.website.map((slug) => {
+      const check = getWebsiteCheckInfo(slug)
+
+      return (
+        <ServiceFiltersPill
+          text={check.name}
+          icon={check.icon}
+          searchParamName="website"
+          searchParamValue={slug}
           inlineIcons={inlineIcons}
         />
       )

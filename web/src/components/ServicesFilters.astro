@@ -191,6 +191,29 @@ const {
     </div>
   </fieldset>
 
+  <!-- Website Filter -->
+  <fieldset class="mb-6">
+    <legend class="mb-3 font-title leading-none text-green-500">Website</legend>
+    <div>
+      {
+        options.website.map((check) => (
+          <label class="flex cursor-pointer items-center gap-2 text-sm text-white">
+            <input
+              type="checkbox"
+              class="peer text-green-500"
+              name="website"
+              value={check.slug}
+              checked={filters.website?.some((slug) => slug === check.slug)}
+              data-trigger-on-change
+            />
+            <Icon name={check.icon} class="size-4" />
+            <span class="peer-checked:font-bold">{check.name}</span>
+          </label>
+        ))
+      }
+    </div>
+  </fieldset>
+
   <div class="@2xs:grid @2xs:grid-cols-2">
     <!-- Network Filter -->
     <fieldset class="mb-6">
