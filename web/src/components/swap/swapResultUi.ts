@@ -25,6 +25,7 @@ type SortableSwapResult = {
       quote: {
         amountFrom: number
         amountReceived: number
+        otcChat?: boolean
       }
       error: null
     }
@@ -172,12 +173,14 @@ export function sortSwapResults<T extends SortableSwapResult>(
   return withIndex.map(({ item }) => item)
 }
 
+// findBestRateServiceSlug skips OTC chat quotes: their rate is agreed in a chat, not locked in.
 export function findBestRateServiceSlug<T extends SortableSwapResult>(
   results: T[],
   amountSide: SwapAmountSide
 ): string | null {
+  const lockedInQuotes = withQuotes(results).filter((item) => !item.quote.otcChat)
   return (
-    findFirstBest(withQuotes(results), (left, right) => compareRates(left.quote, right.quote, amountSide))
+    findFirstBest(lockedInQuotes, (left, right) => compareRates(left.quote, right.quote, amountSide))
       ?.serviceSlug ?? null
   )
 }

@@ -79,6 +79,9 @@ message Quote {
   // guarantee metadata. Empty string when the upstream omits it. The unit is
   // not enforced by this service.
   string orangefren_guarantee = 11;
+  // True when the provider is an OTC trader reached by chat: the rate is agreed
+  // in the chat, so the quote is not locked in.
+  bool otc_chat = 12;
 }
 
 message QuoteError {

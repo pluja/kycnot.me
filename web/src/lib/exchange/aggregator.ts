@@ -47,6 +47,8 @@ export type AggregatorResponse = {
         marketSpreadPercent: number | null
         deepLinkUrl: string
         orangefrenGuarantee: number | null
+        /** An OTC trader reached by chat: the rate is agreed there, not locked in. */
+        otcChat: boolean
       }
       error: null
     }
@@ -216,6 +218,7 @@ function toAggregatorResponse(r: QuoteResult, input: AggregatorRequest): Aggrega
         marketSpreadPercent: parseOptionalNumber(r.quote.marketSpreadPercent),
         deepLinkUrl: r.quote.deepLinkUrl,
         orangefrenGuarantee: parseOptionalNumber(r.quote.orangefrenGuarantee),
+        otcChat: r.quote.otcChat,
       },
       error: null,
     }

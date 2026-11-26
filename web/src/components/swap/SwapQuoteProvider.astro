@@ -12,10 +12,12 @@ type Props = {
   name: string
   imageUrl: string | null
   verificationInfo: ReturnType<typeof getVerificationStatusInfo> | null
+  /** An OTC trader reached by chat rather than an instant exchange. */
+  otcChat: boolean
   class?: string
 }
 
-const { serviceSlug, name, imageUrl, verificationInfo, class: className } = Astro.props
+const { serviceSlug, name, imageUrl, verificationInfo, otcChat, class: className } = Astro.props
 
 const statusLabel = verificationInfo?.reviewed ? verificationInfo.labelShort : verificationInfo?.scopeLabel
 ---
@@ -36,21 +38,35 @@ const statusLabel = verificationInfo?.reviewed ? verificationInfo.labelShort : v
     >
       {name}
     </a>
-    {
-      verificationInfo && (
-        <Tooltip
-          text={`${verificationInfo.label}: ${verificationInfo.description}`}
-          position="top"
-          class="flex items-center gap-1 text-xs text-day-400"
-        >
-          <Icon
-            name={verificationInfo.icon}
-            class={cn('size-3.5 shrink-0', verificationInfo.classNames.icon)}
-            aria-hidden="true"
-          />
-          {statusLabel}
-        </Tooltip>
-      )
-    }
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-day-400">
+      {
+        verificationInfo && (
+          <Tooltip
+            text={`${verificationInfo.label}: ${verificationInfo.description}`}
+            position="top"
+            class="flex items-center gap-1 whitespace-nowrap"
+          >
+            <Icon
+              name={verificationInfo.icon}
+              class={cn('size-3.5 shrink-0', verificationInfo.classNames.icon)}
+              aria-hidden="true"
+            />
+            {statusLabel}
+          </Tooltip>
+        )
+      }
+      {
+        otcChat && (
+          <Tooltip
+            text="An over-the-counter trader you deal with by chat. You agree the final rate in the chat, so this quote isn't locked in."
+            position="top"
+            class="flex items-center gap-1 whitespace-nowrap text-blue-300"
+          >
+            <Icon name="ri:chat-3-line" class="size-3.5 shrink-0" aria-hidden="true" />
+            OTC<span class="sr-only"> by chat</span>
+          </Tooltip>
+        )
+      }
+    </div>
   </div>
 </div>

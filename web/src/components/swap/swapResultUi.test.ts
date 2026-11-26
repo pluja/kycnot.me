@@ -117,6 +117,24 @@ test('findBestRateServiceSlug returns best receive amount after non-rate sorting
   assert.equal(findBestRateServiceSlug(sorted, 'send'), 'best-rate')
 })
 
+test('findBestRateServiceSlug never picks an OTC chat quote', () => {
+  const otcTrader = {
+    serviceSlug: 'otc-trader',
+    service: null,
+    quote: { amountFrom: 1, amountReceived: 11, otcChat: true },
+    error: null,
+  }
+  const instant = {
+    serviceSlug: 'instant',
+    service: null,
+    quote: { amountFrom: 1, amountReceived: 10, otcChat: false },
+    error: null,
+  }
+
+  assert.equal(findBestRateServiceSlug([otcTrader, instant], 'send'), 'instant')
+  assert.equal(findBestRateServiceSlug([otcTrader], 'send'), null)
+})
+
 test('makeAlignedAmountFormatter pads every amount to the same decimals', () => {
   const format = makeAlignedAmountFormatter([1.20807514, 1.2008428, 1.18])
   assert.deepEqual([1.20807514, 1.2008428, 1.18].map(format), ['1.20807514', '1.20084280', '1.18000000'])
