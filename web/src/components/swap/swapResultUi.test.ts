@@ -129,9 +129,11 @@ test('formatSwapPercent signs the value and never shows a negative zero', () => 
 })
 
 test('deriveMarketRate recovers the market rate from a quote', () => {
-  assert.equal(deriveMarketRate({ exchangeRate: 99, marketSpreadPercent: 1 }), 100)
-  assert.equal(deriveMarketRate({ exchangeRate: 99, marketSpreadPercent: null }), null)
-  assert.equal(deriveMarketRate({ exchangeRate: 99, marketSpreadPercent: 100 }), null)
+  assert.equal(deriveMarketRate({ amountFrom: 1, amountReceived: 99, marketSpreadPercent: 1 }), 100)
+  assert.equal(deriveMarketRate({ amountFrom: 2, amountReceived: 198, marketSpreadPercent: 1 }), 100)
+  assert.equal(deriveMarketRate({ amountFrom: 1, amountReceived: 99, marketSpreadPercent: null }), null)
+  assert.equal(deriveMarketRate({ amountFrom: 1, amountReceived: 99, marketSpreadPercent: 100 }), null)
+  assert.equal(deriveMarketRate({ amountFrom: 0, amountReceived: 99, marketSpreadPercent: 1 }), null)
 })
 
 test('marketAmountFor converts the typed amount at the market rate', () => {

@@ -185,21 +185,30 @@ export function findBestRateServiceSlug<T extends SortableSwapResult>(
 export type SwapReference = 'best' | 'market'
 
 // deriveMarketRate recovers the market rate, in units received per unit sent, from a
-// quote's own rate and its distance from the market.
+// quote's effective rate (fees included) and its distance from the market, which the
+// aggregator measures on that same effective rate.
 export function deriveMarketRate(quote: {
-  exchangeRate: number
+  amountFrom: number
+  amountReceived: number
   marketSpreadPercent: number | null
 }): number | null {
-  if (quote.marketSpreadPercent === null) return null
+  if (quote.marketSpreadPercent === null || quote.amountFrom <= 0) return null
   const factor = 1 - quote.marketSpreadPercent / 100
-  const marketRate = quote.exchangeRate / factor
+  const marketRate = quote.amountReceived / quote.amountFrom / factor
   return factor > 0 && Number.isFinite(marketRate) && marketRate > 0 ? marketRate : null
 }
 
 // findMarketRate reads the market rate off the best fresh quote that knows its spread. A
 // cached quote's spread was measured against an older market, so it is skipped.
 export function findMarketRate<
-  T extends { quote: { exchangeRate: number; marketSpreadPercent: number | null; stale: boolean } | null },
+  T extends {
+    quote: {
+      amountFrom: number
+      amountReceived: number
+      marketSpreadPercent: number | null
+      stale: boolean
+    } | null
+  },
 >(results: (SortableSwapResult & T)[], amountSide: SwapAmountSide): number | null {
   for (const { quote } of sortSwapResults(results, 'rate', amountSide)) {
     if (!quote || quote.stale) continue
