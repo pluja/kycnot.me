@@ -11,6 +11,7 @@ document.addEventListener('astro:page-load', () => {
   }
   armAutoload()
   updateQuoteAges()
+  openLinkedDetails(window.location.hash.slice(1))
 })
 
 function wireDelegated() {
@@ -75,6 +76,13 @@ function syncFormWithResults() {
 
 const AMOUNT_INPUT_IDS = { send: 'swap-send', receive: 'swap-receive' } as const
 
+// openLinkedDetails opens the <details> around a #fragment target. Browsers do this on their own,
+// but the client router handles same-page links itself and skips it.
+function openLinkedDetails(id: string) {
+  const details = id ? document.getElementById(id)?.closest('details') : null
+  if (details) details.open = true
+}
+
 // updateQuoteAges turns the server's fetch time into how long ago that was. The age runs
 // from when this browser first saw the quotes, so a skewed device clock can't distort it.
 function updateQuoteAges() {
@@ -98,6 +106,9 @@ function onClick(event: MouseEvent) {
   document.querySelectorAll<HTMLDetailsElement>('details[data-swap-select]').forEach((root) => {
     if (root.open && !root.contains(target)) root.open = false
   })
+
+  const fragmentLink = target.closest<HTMLAnchorElement>('a[href^="#"]')
+  if (fragmentLink) openLinkedDetails(fragmentLink.hash.slice(1))
 
   // Preserve cmd/ctrl-click "open in new tab" semantics on flip and options.
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return

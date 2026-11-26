@@ -206,7 +206,7 @@ const surfaceClass = 'rounded-xl border border-night-600/70 bg-night-600/70'
             </div>
             <div class="space-y-1.5">
               {group.items.map(({ id, q, a }) => (
-                <details id={id} class={cn(surfaceClass, 'group/faq scroll-mt-24')}>
+                <details class={cn(surfaceClass, 'group/faq')}>
                   <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-day-100 [&::-webkit-details-marker]:hidden">
                     {q}
                     <Icon
@@ -216,7 +216,10 @@ const surfaceClass = 'rounded-xl border border-night-600/70 bg-night-600/70'
                       aria-hidden="true"
                     />
                   </summary>
-                  <div class="px-4 pb-4 text-sm leading-relaxed text-pretty text-day-400 [&_a]:text-day-200 [&_a]:underline [&_a]:decoration-dotted [&_a]:underline-offset-2 hover:[&_a]:text-green-300 [&_strong]:text-day-200">
+                  <div
+                    id={id}
+                    class="scroll-mt-32! px-4 pb-4 text-sm leading-relaxed text-pretty text-day-400 [&_a]:text-day-200 [&_a]:underline [&_a]:decoration-dotted [&_a]:underline-offset-2 hover:[&_a]:text-green-300 [&_strong]:text-day-200"
+                  >
                     <Markdown content={a} />
                   </div>
                 </details>
