@@ -1,13 +1,7 @@
-import http.server
-import socket
-import threading
-import time
 from unittest.mock import MagicMock, patch
-from urllib.parse import urlsplit
-
-import urllib3
 
 from pyworker.tasks import suggestion_cleanup as cleanup
+from pyworker.utils.site_probe import Outcome, Probe
 
 
 def test_host_of_keeps_web_hosts_only():
@@ -18,131 +12,14 @@ def test_host_of_keeps_web_hosts_only():
     assert cleanup.host_of("ftp://example.com") is None
 
 
-def _resolves_to(address):
-    return patch.object(
-        cleanup.socket,
-        "getaddrinfo",
-        return_value=[(None, None, None, "", (address, 0))],
-    )
-
-
-def test_site_is_down_reads_failures_and_bot_walls():
-    with _resolves_to("93.184.216.34"):
-        with patch.object(
-            cleanup,
-            "fetch_status",
-            side_effect=urllib3.exceptions.NewConnectionError(None, "refused"),
-        ):
-            assert cleanup.site_is_down("https://gone.test") is True
-        with patch.object(
-            cleanup,
-            "fetch_status",
-            side_effect=urllib3.exceptions.ReadTimeoutError(None, None, "slow"),
-        ):
-            assert cleanup.site_is_down("https://slow.test") is True
-        for status, down in (
-            (200, False),
-            (403, False),
-            (429, False),
-            (404, True),
-            (410, True),
-            (503, True),
-        ):
-            with patch.object(cleanup, "fetch_status", return_value=(status, None)):
-                assert cleanup.site_is_down("https://site.test") is down, status
-
-
-def test_only_a_name_that_no_longer_exists_is_down():
-    gone = socket.gaierror(socket.EAI_NONAME, "unknown name")
-    with patch.object(cleanup.socket, "getaddrinfo", side_effect=gone):
-        assert cleanup.site_is_down("https://expired.test") is True
-    resolver_down = socket.gaierror(socket.EAI_AGAIN, "temporary failure")
-    with patch.object(cleanup.socket, "getaddrinfo", side_effect=resolver_down):
-        assert cleanup.site_is_down("https://fine.test") is None
-
-
-def test_a_name_whose_own_servers_fail_is_down_when_our_resolver_works():
-    def resolve(host, *_args, **_kwargs):
-        if host == cleanup.RESOLVER_PROBE_HOST:
-            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.215.14", 0))]
-        raise socket.gaierror(socket.EAI_AGAIN, "temporary failure")
-
-    with patch.object(cleanup.socket, "getaddrinfo", side_effect=resolve):
-        assert cleanup.site_is_down("https://abandoned.test") is True
-
-
-def test_private_addresses_are_never_requested():
-    for address in ("127.0.0.1", "10.0.0.5", "169.254.169.254", "100.64.0.1", "::1"):
-        with _resolves_to(address), patch.object(cleanup, "fetch_status") as fetch:
-            assert cleanup.site_is_down("http://internal.test") is None, address
-            fetch.assert_not_called()
-
-
-def test_redirects_are_checked_hop_by_hop():
-    addresses = iter(["93.184.216.34", "10.0.0.5"])
-    with (
-        patch.object(
-            cleanup.socket,
-            "getaddrinfo",
-            side_effect=lambda *args, **kwargs: [
-                (None, None, None, "", (next(addresses), 0))
-            ],
-        ),
-        patch.object(
-            cleanup, "fetch_status", return_value=(301, "http://internal.test/admin")
-        ) as fetch,
+def test_site_is_down_reads_the_probe():
+    for outcome, down in (
+        (Outcome.UP, False),
+        (Outcome.DOWN, True),
+        (Outcome.UNKNOWN, None),
     ):
-        assert cleanup.site_is_down("https://public.test") is None
-    assert fetch.call_count == 1
-    with (
-        _resolves_to("93.184.216.34"),
-        patch.object(cleanup, "fetch_status", return_value=(302, "/again")),
-    ):
-        assert cleanup.site_is_down("https://loop.test") is None
-
-
-def test_a_malformed_redirect_says_nothing_instead_of_failing_the_run():
-    with (
-        _resolves_to("93.184.216.34"),
-        patch.object(cleanup, "fetch_status", return_value=(302, "http://[")),
-    ):
-        assert cleanup.site_is_down("https://odd.test") is None
-
-
-def test_a_check_past_its_deadline_says_nothing():
-    with (
-        _resolves_to("93.184.216.34"),
-        patch.object(cleanup, "CHECK_DEADLINE_SECONDS", 0.1),
-        patch.object(
-            cleanup,
-            "fetch_status",
-            side_effect=lambda *args: time.sleep(1) or (200, None),
-        ),
-    ):
-        assert cleanup.site_is_down("https://drip.test") is None
-
-
-def test_the_request_goes_to_the_checked_address_with_the_site_name():
-    seen = {}
-
-    class Handler(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            seen["host"], seen["path"] = self.headers["Host"], self.path
-            self.send_response(204)
-            self.end_headers()
-
-        def log_message(self, *args):
-            pass
-
-    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.handle_request, daemon=True).start()
-    port = server.server_address[1]
-    status, _ = cleanup.fetch_status(
-        urlsplit(f"http://site.test:{port}/a?b=1"), "127.0.0.1"
-    )
-    server.server_close()
-    assert status == 204
-    assert seen == {"host": f"site.test:{port}", "path": "/a?b=1"}
+        with patch.object(cleanup, "probe_site", return_value=Probe(outcome)):
+            assert cleanup.site_is_down("https://site.test") is down
 
 
 def _task(queries, dry_run=False):

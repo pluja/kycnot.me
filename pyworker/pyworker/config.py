@@ -39,6 +39,12 @@ class Config:
     CRAWL4AI_TIMEOUT: int = int(os.getenv("CRAWL4AI_TIMEOUT", "300"))
     CRAWL4AI_POLL_INTERVAL: int = int(os.getenv("CRAWL4AI_POLL_INTERVAL", "2"))
 
+    # Site monitor settings. TOR_PROXY is the host:port of a Tor SOCKS proxy; empty turns every Tor check off.
+    TOR_PROXY: str = os.getenv("TOR_PROXY", "")
+    # The browser versions the monitor presents itself as. Keep them near the current releases.
+    MONITOR_CHROME_MAJOR: str = os.getenv("MONITOR_CHROME_MAJOR", "159")
+    MONITOR_TOR_FIREFOX_MAJOR: str = os.getenv("MONITOR_TOR_FIREFOX_MAJOR", "153")
+
     # Bot user settings
     BOT_USERNAME: str = os.getenv("PYWORKER_BOT_USERNAME", "pyworker-bot")
 

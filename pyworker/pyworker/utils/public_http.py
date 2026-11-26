@@ -4,7 +4,7 @@ Requests to URLs that come from users or crawled pages, kept off private and int
 
 import ipaddress
 import socket
-from typing import List, Tuple
+from typing import List, Mapping, Optional, Tuple
 from urllib.parse import SplitResult, urlsplit
 
 import requests
@@ -41,12 +41,12 @@ def public_addresses(parts: SplitResult) -> List[str]:
         raise requests.ConnectionError(
             f"cannot resolve {parts.hostname}: {error}"
         ) from error
-    if not addresses or not all(_is_public(a) for a in addresses):
+    if not addresses or not all(is_public_address(a) for a in addresses):
         raise NonPublicUrlError(f"{parts.hostname} resolves to a non-public address")
     return addresses
 
 
-def _is_public(address: str) -> bool:
+def is_public_address(address: str) -> bool:
     ip = ipaddress.ip_address(address)
     return ip.is_global and not any(ip in network for network in _NAT64_NETWORKS)
 
@@ -62,6 +62,7 @@ def pinned_get(
     user_agent: str,
     timeout: urllib3.Timeout,
     max_body_bytes: int = 0,
+    headers: Optional[Mapping[str, str]] = None,
 ) -> Tuple[int, urllib3.HTTPHeaderDict, bytes]:
     """A GET to parts that connects to address instead of resolving the name again, so the address that was checked
     is the one requested. Sends Host and SNI for the name, follows no redirects, ignores any proxy set in the
@@ -84,7 +85,11 @@ def pinned_get(
         response = pool.urlopen(
             "GET",
             (parts.path or "/") + (f"?{parts.query}" if parts.query else ""),
-            headers={"Host": parts.netloc.rsplit("@", 1)[-1], "User-Agent": user_agent},
+            headers={
+                "Host": parts.netloc.rsplit("@", 1)[-1],
+                "User-Agent": user_agent,
+                **(headers or {}),
+            },
             redirect=False,
             preload_content=False,
         )

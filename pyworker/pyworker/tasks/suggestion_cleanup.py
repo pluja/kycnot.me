@@ -5,17 +5,12 @@ already listed. Suggestions under review are never touched. Each closure posts a
 which notifies the author, and is written to the audit log.
 """
 
-import ipaddress
-import socket
-import threading
 from typing import Any, Dict, List, Optional, Set, Tuple
-from urllib.parse import SplitResult, urljoin, urlsplit
-
-import urllib3
+from urllib.parse import urlsplit
 
 from pyworker.database import get_db_connection, run_db_query
 from pyworker.tasks.base import Task
-from pyworker.utils.public_http import pinned_get
+from pyworker.utils.site_probe import Outcome, probe_site
 
 SUPPORT_USERNAME = "support"
 NO_REPLY_MONTHS = 6
@@ -26,7 +21,6 @@ CHECKS_PER_RUN = 100
 # Before judging anyone's site, a few listed services are checked: if most of them fail too, the fault is on our side
 # and the run records nothing. Listed services are used because nobody submitting a suggestion controls them.
 CANARY_SITES = 5
-MAX_REDIRECTS = 5
 MAX_URLS_PER_SITE = 5
 LISTED_VISIBILITIES = ("PUBLIC", "ARCHIVED")
 
@@ -61,102 +55,11 @@ def site_key(url: str) -> Optional[str]:
     return f"{host}{path}?{parts.query}" if parts.query else f"{host}{path}"
 
 
-USER_AGENT = "Mozilla/5.0 (compatible; KYCnotme-checker)"
-# A whole check, redirects included, gets this long; a server that drips its headers then says nothing either way.
-CHECK_DEADLINE_SECONDS = 60
-# Only these resolver errors mean the name is gone; anything else is our resolver failing.
-_NAME_GONE_ERRORS = {
-    socket.EAI_NONAME,
-    getattr(socket, "EAI_NODATA", socket.EAI_NONAME),
-}
-# EAI_AGAIN is also what a domain whose own name servers stopped answering gives (common once a domain is abandoned).
-# It only counts against the site when this name still resolves, which shows our resolver is fine.
-RESOLVER_PROBE_HOST = "example.com"
-
-
-def _resolver_works() -> bool:
-    try:
-        return bool(
-            socket.getaddrinfo(RESOLVER_PROBE_HOST, None, type=socket.SOCK_STREAM)
-        )
-    except socket.gaierror:
-        return False
-
-
-_CONNECTION_FAILURES = (
-    urllib3.exceptions.NewConnectionError,
-    urllib3.exceptions.ConnectTimeoutError,
-    urllib3.exceptions.ReadTimeoutError,
-    urllib3.exceptions.ProtocolError,
-    urllib3.exceptions.SSLError,
-)
-
-
-def fetch_status(parts: SplitResult, address: str) -> Tuple[int, Optional[str]]:
-    """The status and Location of a GET to parts, connecting to address rather than resolving the name again."""
-    status, headers, _ = pinned_get(
-        parts,
-        address,
-        user_agent=USER_AGENT,
-        timeout=urllib3.Timeout(connect=10, read=20),
-    )
-    return status, headers.get("Location")
-
-
-def _check(url: str) -> Optional[bool]:
-    for _ in range(MAX_REDIRECTS + 1):
-        parts = urlsplit(url)
-        if parts.scheme not in ("http", "https") or not parts.hostname:
-            return None
-        try:
-            addresses = [
-                str(info[4][0]).split("%")[0]
-                for info in socket.getaddrinfo(
-                    parts.hostname, None, type=socket.SOCK_STREAM
-                )
-            ]
-        except socket.gaierror as error:
-            if error.errno in _NAME_GONE_ERRORS:
-                return True
-            return (
-                True if error.errno == socket.EAI_AGAIN and _resolver_works() else None
-            )
-        if not addresses or not all(
-            ipaddress.ip_address(a).is_global for a in addresses
-        ):
-            return None
-        try:
-            status, location = fetch_status(parts, addresses[0])
-        except _CONNECTION_FAILURES:
-            return True
-        except urllib3.exceptions.HTTPError:
-            return None
-        if 300 <= status < 400 and location:
-            url = urljoin(url, location)
-            continue
-        # Bot walls and rate limits answer with 4xx while the site is alive.
-        return status in (404, 410) or status >= 500
-    return None
-
-
 def site_is_down(url: str) -> Optional[bool]:
-    """True when the site is gone, False when it answers, None when the check says nothing either way.
-
-    The URLs come from users, so redirects are followed by hand, no request goes to a private address, and a check
-    that runs past its deadline or trips over a malformed address counts as no answer rather than stopping the run.
-    """
-    outcome: List[Optional[bool]] = [None]
-
-    def run() -> None:
-        try:
-            outcome[0] = _check(url)
-        except (ValueError, UnicodeError):
-            outcome[0] = None
-
-    thread = threading.Thread(target=run, daemon=True)
-    thread.start()
-    thread.join(CHECK_DEADLINE_SECONDS)
-    return None if thread.is_alive() else outcome[0]
+    """True when the site is gone, False when it answers, None when the check says nothing either way."""
+    return {Outcome.UP: False, Outcome.DOWN: True, Outcome.UNKNOWN: None}[
+        probe_site(url).outcome
+    ]
 
 
 def web_urls(urls: List[str]) -> List[str]:
