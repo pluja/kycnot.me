@@ -1,6 +1,8 @@
 // Pure /swap page helpers. Split from swapPageInfo.ts so node:test can import
 // them without pulling in astro:env/client.
 
+import { fitPageTitle } from '../pageTitle'
+
 import { currencyDisplayMetadata, FALLBACK_ICON } from './currencyMapping'
 import { buildSwapUrl } from './swapUrls'
 
@@ -116,20 +118,21 @@ export function buildCanonical(pair: SwapPair | null): string {
   return buildSwapUrl(pair.from, pair.to)
 }
 
+// buildTitle uses tickers because that is how people search for a swap ("btc to xmr").
 export function buildTitle(pair: SwapPair | null): string {
-  if (!pair) return 'No-KYC Crypto Swap Rate Comparison'
-  const fromName = formatCurrencyHumanName(pair.from)
-  const toName = formatCurrencyHumanName(pair.to)
-  return `Swap ${fromName} to ${toName} Without KYC`
+  if (!pair) return 'No-KYC Crypto Swaps: Compare Live Exchange Rates'
+  const base = `Swap ${formatCurrencyLabel(pair.from)} to ${formatCurrencyLabel(pair.to)} Without KYC`
+  return fitPageTitle([`${base}: Compare Live Rates`, `${base}: Live Rates`, base])
 }
 
-export function buildDescription(pair: SwapPair | null): string {
+export function buildDescription(pair: SwapPair | null, exchangeCount: number): string {
+  const exchanges = exchangeCount > 0 ? `${String(exchangeCount)} no-KYC exchanges` : 'no-KYC exchanges'
   if (!pair) {
-    return 'Compare no-KYC crypto swap rates from privacy-respecting exchanges. Find the best rate for Monero, Bitcoin, Ethereum, USDT, and more.'
+    return `Compare live crypto swap rates from ${exchanges}. See each provider's KYC policy, trust score and user reports before you swap Bitcoin, Monero and more.`
   }
   const fromName = formatCurrencyHumanName(pair.from)
   const toName = formatCurrencyHumanName(pair.to)
-  return `Compare no-KYC ${fromName} to ${toName} swap rates across privacy-respecting exchanges. KYCnot.me sorts live quotes by best market rate and provider trust.`
+  return `Compare live ${fromName} to ${toName} rates from ${exchanges}. See each provider's KYC policy, trust score and user reports before you swap.`
 }
 
 export function findRelatedSwapPairs(pair: SwapPair, limit: number): SwapPair[] {

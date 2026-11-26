@@ -66,7 +66,7 @@ const seoSearchParams = quoteData
 const curatedPair = resolveSwapPair(seoSearchParams)
 const canonical = buildCanonical(curatedPair)
 const pageTitle = buildTitle(curatedPair)
-const description = buildDescription(curatedPair)
+const description = buildDescription(curatedPair, comparedExchanges.length)
 const ogImage = buildOgImageProps(curatedPair)
 const breadcrumbs = buildBreadcrumbs(curatedPair) as BreadcrumArray
 

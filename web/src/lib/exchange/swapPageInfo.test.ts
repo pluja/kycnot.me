@@ -2,9 +2,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { MAX_PAGE_TITLE_LENGTH } from '../pageTitle'
+
 import { CANONICAL_SUPPORTED_CURRENCIES } from './fixtures/canonicalSupportedCurrencies'
 import {
   buildCanonical,
+  buildDescription,
+  buildTitle,
   findRelatedSwapPairs,
   formatCurrencyLabel,
   hasUnknownSwapCurrency,
@@ -89,6 +93,32 @@ test('every POPULAR_SWAP_PAIRS slug is supported by the aggregator (drift guard)
       )
     }
   }
+})
+
+test('every swap page title fits in search results with the site name', () => {
+  for (const pair of [null, ...POPULAR_SWAP_PAIRS]) {
+    const title = buildTitle(pair)
+    assert.ok(title.length <= MAX_PAGE_TITLE_LENGTH, `${title} is ${String(title.length)} characters`)
+  }
+  assert.equal(buildTitle({ from: 'btc', to: 'xmr' }), 'Swap BTC to XMR Without KYC: Compare Live Rates')
+  assert.equal(
+    buildTitle({ from: 'btc', to: 'usdt@trc20' }),
+    'Swap BTC to USDT (TRC20) Without KYC: Live Rates'
+  )
+})
+
+test('every swap page description is a full search snippet', () => {
+  for (const pair of [null, ...POPULAR_SWAP_PAIRS]) {
+    for (const exchangeCount of [0, 14]) {
+      const length = buildDescription(pair, exchangeCount).length
+      assert.ok(
+        length >= 120 && length <= 160,
+        `description for ${JSON.stringify(pair)} is ${String(length)}`
+      )
+    }
+  }
+  assert.match(buildDescription({ from: 'btc', to: 'xmr' }, 14), /from 14 no-KYC exchanges/)
+  assert.doesNotMatch(buildDescription({ from: 'btc', to: 'xmr' }, 0), /\b0\b/)
 })
 
 test('findRelatedSwapPairs puts the reverse swap first and skips the current pair', () => {
