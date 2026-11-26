@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { CANONICAL_SUPPORTED_CURRENCIES } from './fixtures/canonicalSupportedCurrencies'
 import {
   buildCanonical,
+  findRelatedSwapPairs,
   formatCurrencyLabel,
   hasUnknownSwapCurrency,
   lookupLabel,
@@ -87,5 +88,15 @@ test('every POPULAR_SWAP_PAIRS slug is supported by the aggregator (drift guard)
         `${slug} appears in POPULAR_SWAP_PAIRS but is not in the backend fallback currency list; update either the SEO pair list or web/src/lib/exchange/fixtures/canonicalSupportedCurrencies.ts`
       )
     }
+  }
+})
+
+test('findRelatedSwapPairs puts the reverse swap first and skips the current pair', () => {
+  const related = findRelatedSwapPairs({ from: 'ltc', to: 'xmr' }, 4)
+  assert.deepEqual(related[0], { from: 'xmr', to: 'ltc' })
+  assert.equal(related.length, 4)
+  for (const candidate of related) {
+    assert.ok(!(candidate.from === 'ltc' && candidate.to === 'xmr'))
+    assert.ok([candidate.from, candidate.to].some((slug) => slug === 'ltc' || slug === 'xmr'))
   }
 })

@@ -3,14 +3,15 @@ import { actions } from 'astro:actions'
 
 import SwapFormAndResults from '../../components/swap/SwapFormAndResults.astro'
 import SwapPageFooter from '../../components/swap/SwapPageFooter.astro'
+import SwapPageHeader from '../../components/swap/SwapPageHeader.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
+import { getComparedExchanges } from '../../lib/exchange/comparedExchanges'
 import { getSwapCurrencies } from '../../lib/exchange/swapCurrencies'
 import {
   buildBreadcrumbs,
   buildCanonical,
   buildDescription,
   buildFaqSchema,
-  buildHeading,
   buildOgImageProps,
   buildOrganizationSchema,
   buildTitle,
@@ -41,6 +42,13 @@ if (!isHtmxRequest) {
   void bump({ kind: 'swap.view' }).catch(() => null)
 }
 
+// Loaded before the cache headers so a failed load keeps its error banner off the CDN.
+// HTMX quote requests only keep the results and the swapped-in fields, so they skip the
+// exchange list that only the full page shows.
+const comparedExchanges = isHtmxRequest
+  ? []
+  : await Astro.locals.banners.try('Failed to load the exchanges we compare', getComparedExchanges, [])
+
 // Post-action renders are personalized (via the action-session cookie),
 // so they must not be cached. Anonymous landings render the same HTML
 // for everyone and can sit on the CDN.
@@ -58,7 +66,6 @@ const seoSearchParams = quoteData
 const curatedPair = resolveSwapPair(seoSearchParams)
 const canonical = buildCanonical(curatedPair)
 const pageTitle = buildTitle(curatedPair)
-const heading = buildHeading(curatedPair)
 const description = buildDescription(curatedPair)
 const ogImage = buildOgImageProps(curatedPair)
 const breadcrumbs = buildBreadcrumbs(curatedPair) as BreadcrumArray
@@ -87,15 +94,10 @@ const schemas = [
   htmx
 >
   <div class="mx-auto max-w-5xl px-2 pb-12 sm:px-4">
-    <header class="flex flex-col items-center pt-4 pb-1 text-center sm:pt-6">
-      <h1 id="swap-page-heading" class="font-title text-xl font-bold tracking-tight text-white sm:text-2xl">
-        {heading}
-      </h1>
-      <p class="mt-1 text-sm text-day-400">Live quotes from no-KYC exchanges, ranked by rate and trust.</p>
-    </header>
+    <SwapPageHeader pair={curatedPair} exchangeCount={comparedExchanges.length} />
 
     <SwapFormAndResults quoteData={quoteData} />
 
-    <SwapPageFooter />
+    <SwapPageFooter pair={curatedPair} exchanges={comparedExchanges} />
   </div>
 </BaseLayout>

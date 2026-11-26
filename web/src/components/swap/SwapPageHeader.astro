@@ -1,0 +1,69 @@
+---
+import { Icon } from 'astro-icon/components'
+
+import { formatCurrencyHumanName, lookupLabel } from '../../lib/exchange/swapPageInfoCore'
+
+import type { SwapPair } from '../../lib/exchange/swapPageInfoCore'
+
+type Props = {
+  pair: SwapPair | null
+  exchangeCount: number
+}
+
+const { pair, exchangeCount } = Astro.props
+
+const coins = pair
+  ? [pair.from, pair.to].map((slug) => ({
+      name: formatCurrencyHumanName(slug),
+      icon: lookupLabel(slug).icon,
+    }))
+  : null
+
+const promises = [
+  ...(exchangeCount > 0
+    ? [{ icon: 'ri:scales-3-line', label: `${String(exchangeCount)} exchanges compared` }]
+    : []),
+  { icon: 'ri:safe-2-line', label: 'We never hold your funds' },
+  { icon: 'ri:price-tag-3-line', label: 'No fees added' },
+  { icon: 'ri:eye-off-line', label: 'No trackers' },
+]
+---
+
+<header class="flex flex-col items-center pt-4 pb-1 text-center sm:pt-6">
+  <h1
+    id="swap-page-heading"
+    class="font-title text-xl font-bold tracking-tight text-balance text-white sm:text-2xl"
+  >
+    {
+      coins ? (
+        <>
+          Swap{' '}
+          {coins.map((coin, index) => (
+            <>
+              {index > 0 && <> to </>}
+              <span class="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+                <Icon name={coin.icon} class="size-[0.9em] shrink-0 self-center" aria-hidden="true" />
+                {coin.name}
+              </span>
+            </>
+          ))}{' '}
+          <span class="text-green-400">Without KYC</span>
+        </>
+      ) : (
+        <>
+          Compare <span class="text-green-400">No-KYC</span> Crypto Swap Rates
+        </>
+      )
+    }
+  </h1>
+  <ul class="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-day-400">
+    {
+      promises.map((promise) => (
+        <li class="inline-flex items-center gap-1">
+          <Icon name={promise.icon} class="size-3.5 shrink-0 text-green-400/80" aria-hidden="true" />
+          {promise.label}
+        </li>
+      ))
+    }
+  </ul>
+</header>

@@ -1,0 +1,41 @@
+---
+import MyPicture from '../MyPicture.astro'
+
+import type { ComparedExchange } from '../../lib/exchange/comparedExchanges'
+
+type Props = {
+  exchanges: ComparedExchange[]
+}
+
+const { exchanges } = Astro.props
+---
+
+{
+  exchanges.length > 0 && (
+    <section aria-labelledby="swap-exchanges-heading">
+      <h2 id="swap-exchanges-heading" class="font-title text-lg font-bold text-white">
+        The {exchanges.length} no-KYC exchanges we compare
+      </h2>
+      <ul class="mt-4 flex flex-wrap gap-1.5">
+        {exchanges.map((exchange) => (
+          <li>
+            <a
+              href={`/service/${encodeURIComponent(exchange.slug)}`}
+              class="inline-flex items-center gap-1.5 rounded-md bg-night-600/40 px-2 py-1 text-xs text-day-300 transition-colors hover:bg-night-600 hover:text-white"
+            >
+              <MyPicture
+                src={exchange.imageUrl}
+                fallback="service"
+                alt=""
+                class="size-4 shrink-0 rounded-sm object-contain"
+                width={16}
+                height={16}
+              />
+              {exchange.name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

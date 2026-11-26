@@ -1,78 +1,230 @@
 ---
-import { FAQ_ITEMS, formatCurrencyHumanName, POPULAR_SWAP_PAIRS } from '../../lib/exchange/swapPageInfo'
+import { Icon } from 'astro-icon/components'
+
+import { cn } from '../../lib/cn'
+import {
+  FAQ_GROUPS,
+  FAQ_ITEMS,
+  findRelatedSwapPairs,
+  formatCurrencyHumanName,
+  formatCurrencyLabel,
+  lookupLabel,
+  POPULAR_SWAP_PAIRS,
+} from '../../lib/exchange/swapPageInfo'
 import { buildSwapUrl } from '../../lib/exchange/swapUrls'
 import Markdown from '../Markdown.astro'
+
+import SwapComparedExchanges from './SwapComparedExchanges.astro'
+
+import type { ComparedExchange } from '../../lib/exchange/comparedExchanges'
+import type { SwapPair } from '../../lib/exchange/swapPageInfo'
+
+type Props = {
+  pair: SwapPair | null
+  exchanges: ComparedExchange[]
+}
+
+const { pair, exchanges } = Astro.props
+
+const toPairLink = (candidate: SwapPair) => ({
+  href: buildSwapUrl(candidate.from, candidate.to),
+  isCurrent: candidate.from === pair?.from && candidate.to === pair.to,
+  coins: [candidate.from, candidate.to].map((slug) => ({
+    code: formatCurrencyLabel(slug),
+    name: formatCurrencyHumanName(slug),
+    icon: lookupLabel(slug).icon,
+  })),
+})
+const relatedPairs = pair ? findRelatedSwapPairs(pair, 4) : []
+const popularPairs = POPULAR_SWAP_PAIRS.filter(
+  (candidate) =>
+    !relatedPairs.some((related) => related.from === candidate.from && related.to === candidate.to)
+)
+const relatedLinks = relatedPairs.map(toPairLink)
+const popularLinks = popularPairs.map(toPairLink)
+
+const steps = [
+  {
+    title: 'Enter an amount',
+    text: 'Type what you send or what you want to receive. Live quotes from every exchange load in seconds.',
+  },
+  {
+    title: 'Pick a provider',
+    text: 'Weigh the amount against its KYC level, score and what users report. Details has the fine print.',
+  },
+  {
+    title: 'Swap on their site',
+    text: "You finish the swap on the provider's own page. Your coins go to them directly, never through us.",
+  },
+]
+
+const reasons = [
+  {
+    icon: 'ri:spy-line',
+    title: 'Your ID stays yours',
+    text: 'No-KYC swaps exchange one coin for another without an ID, a selfie or proof of address.',
+  },
+  {
+    icon: 'ri:scales-3-line',
+    title: 'Every rate in one place',
+    text: 'Rates differ between providers and move fast. We pull live quotes together, so you skip the ten tabs.',
+  },
+  {
+    icon: 'ri:fingerprint-line',
+    title: 'KYC facts on every quote',
+    text: 'How likely each provider is to ask for ID, its score, and what users report, right next to its rate.',
+  },
+  {
+    icon: 'ri:safe-2-line',
+    title: 'No custody, no added fees',
+    text: 'The swap happens with the provider. Some pay us a referral fee from their own margin, never from your amount.',
+  },
+]
+
+const faqGroups = FAQ_GROUPS.map((group) => ({
+  ...group,
+  items: FAQ_ITEMS.filter((item) => item.group === group.id),
+}))
+
+const sectionHeadingClass = 'font-title text-lg font-bold text-white'
+const surfaceClass = 'rounded-xl border border-night-600/70 bg-night-600/70'
 ---
 
-<section class="mt-12 space-y-10 border-t border-night-700/50 pt-8 text-sm text-day-400">
-  <div>
-    <h2 class="font-title text-base font-bold tracking-[0.15em] text-day-200 uppercase">
-      Frequently asked questions
-    </h2>
-    <div class="mt-3 space-y-2">
-      {
-        FAQ_ITEMS.map(({ id, q, a }) => (
-          <details
-            id={id}
-            class="group scroll-mt-24 rounded-lg border border-night-700/60 bg-night-800/30 px-4 py-3"
-          >
-            <summary class="cursor-pointer list-none text-day-200 [&::-webkit-details-marker]:hidden">
-              <span class="inline-flex w-full items-center justify-between gap-3">
-                <span class="font-medium">{q}</span>
-                <span class="text-day-600 transition-transform group-open:rotate-45">+</span>
-              </span>
-            </summary>
-            <div class="mt-2 leading-relaxed text-day-400 [&_a]:text-day-200 [&_a]:underline [&_a]:decoration-dotted [&_a]:underline-offset-2 hover:[&_a]:text-green-300">
-              <Markdown content={a} />
-            </div>
-          </details>
-        ))
-      }
-    </div>
-  </div>
+<div class="mt-16 space-y-16">
+  <SwapComparedExchanges exchanges={exchanges} />
 
-  <div class="space-y-3 leading-relaxed">
-    <h2 class="font-title text-base font-bold tracking-[0.15em] text-day-200 uppercase">
-      Why compare KYC-free swaps on KYCnot.me
+  <section id="swap-pair-links" aria-labelledby="swap-pairs-heading">
+    <h2 id="swap-pairs-heading" class={sectionHeadingClass}>
+      {relatedLinks.length > 0 ? 'More no-KYC swaps for these coins' : 'Popular no-KYC swap pairs'}
     </h2>
-    <p>
-      In a world where your identity is predated by everyone, KYC-free swaps let you exchange one
-      cryptocurrency for another without handing over your ID, selfie, or proof of address.
-    </p>
-    <p>
-      Rates can differ a lot between providers, even on the same pair, and they move fast. This page pulls
-      live quotes together so you do not have to open ten tabs just to find out who is currently giving the
-      best deal. We only integrate providers that publicly offer no-KYC swaps and have a working backend
-      integration. You can click on any provider quote to see some quick info about KYC practices and other
-      details. If you want to see more, just visit the service's full profile.
-    </p>
-    <p>
-      We do not take custody of your funds and we do not add extra fees on top of the provider's quote. When
-      you click through, the swap happens with that provider, not with KYCnot.me. Some partners pay us a
-      referral fee out of their own margin, which does not change what you receive and helps us maintain this
-      site.
-    </p>
-  </div>
-
-  <div>
-    <h2 class="font-title text-base font-bold tracking-[0.15em] text-day-200 uppercase">
-      Popular swap pairs
-    </h2>
-    <ul class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 md:grid-cols-4">
+    {
+      relatedLinks.length > 0 && (
+        <ul class="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
+          {relatedLinks.map((link) => (
+            <li>
+              <a
+                href={link.href}
+                class={cn(
+                  surfaceClass,
+                  'flex h-full flex-col gap-1 p-3 transition-colors hover:border-night-500'
+                )}
+              >
+                <span class="flex items-center gap-1.5 font-title text-sm font-semibold text-white">
+                  {link.coins.map((coin, index) => (
+                    <>
+                      {index > 0 && (
+                        <Icon name="ri:arrow-right-line" class="size-3.5 text-day-500" aria-hidden="true" />
+                      )}
+                      <Icon name={coin.icon} class="size-4 shrink-0" aria-hidden="true" />
+                      {coin.code}
+                    </>
+                  ))}
+                </span>
+                <span class="text-xs text-day-400">
+                  {link.coins[0]?.name} to {link.coins[1]?.name}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+    <ul class={cn('flex flex-wrap gap-1.5', relatedLinks.length > 0 ? 'mt-3' : 'mt-4')}>
       {
-        POPULAR_SWAP_PAIRS.map(({ from, to }) => (
+        popularLinks.map((link) => (
           <li>
             <a
-              href={buildSwapUrl(from, to)}
-              class="inline-flex items-baseline gap-1 rounded-sm hover:text-green-300"
+              href={link.href}
+              aria-current={link.isCurrent ? 'page' : undefined}
+              class={cn(
+                'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors',
+                link.isCurrent
+                  ? 'bg-green-500/15 text-green-300'
+                  : 'bg-night-600/40 text-day-300 hover:bg-night-600 hover:text-white'
+              )}
             >
-              {formatCurrencyHumanName(from)}
-              <span class="text-day-600">to</span>
-              {formatCurrencyHumanName(to)}
+              {link.coins.map((coin, index) => (
+                <>
+                  {index > 0 && <span class="text-day-500">to</span>}
+                  <Icon name={coin.icon} class="size-3.5 shrink-0" aria-hidden="true" />
+                  {coin.code}
+                </>
+              ))}
             </a>
           </li>
         ))
       }
     </ul>
-  </div>
-</section>
+  </section>
+
+  <section aria-labelledby="swap-how-heading">
+    <h2 id="swap-how-heading" class={sectionHeadingClass}>
+      How to swap {
+        pair ? `${formatCurrencyHumanName(pair.from)} to ${formatCurrencyHumanName(pair.to)}` : 'crypto'
+      }
+      without KYC
+    </h2>
+    <ol class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+      {
+        steps.map((step, index) => (
+          <li class={cn(surfaceClass, 'p-4')}>
+            <span class="inline-flex size-6 items-center justify-center rounded-full bg-green-500/15 text-xs font-bold text-green-300">
+              {index + 1}
+            </span>
+            <h3 class="mt-2 text-sm font-semibold text-white">{step.title}</h3>
+            <p class="mt-1 text-sm text-pretty text-day-400">{step.text}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+
+  <section aria-labelledby="swap-why-heading">
+    <h2 id="swap-why-heading" class={sectionHeadingClass}>Why compare no-KYC swaps on KYCnot.me</h2>
+    <ul class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        reasons.map((reason) => (
+          <li class={cn(surfaceClass, 'p-4')}>
+            <Icon name={reason.icon} class="size-5 text-green-400" aria-hidden="true" />
+            <h3 class="mt-2 text-sm font-semibold text-white">{reason.title}</h3>
+            <p class="mt-1 text-sm text-pretty text-day-400">{reason.text}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section aria-labelledby="swap-faq-heading">
+    <h2 id="swap-faq-heading" class={sectionHeadingClass}>Frequently asked questions</h2>
+    <div class="mt-4 space-y-8">
+      {
+        faqGroups.map((group) => (
+          <div class="grid gap-x-8 gap-y-3 md:grid-cols-[13rem_minmax(0,1fr)]">
+            <div>
+              <h3 class="text-sm font-semibold text-white">{group.title}</h3>
+              <p class="mt-1 text-sm text-day-500">{group.summary}</p>
+            </div>
+            <div class="space-y-1.5">
+              {group.items.map(({ id, q, a }) => (
+                <details id={id} class={cn(surfaceClass, 'group/faq scroll-mt-24')}>
+                  <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-day-100 [&::-webkit-details-marker]:hidden">
+                    {q}
+                    <Icon
+                      is:inline
+                      name="ri:arrow-down-s-line"
+                      class="size-4 shrink-0 text-day-500 transition-[rotate] group-open/faq:rotate-180"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <div class="px-4 pb-4 text-sm leading-relaxed text-pretty text-day-400 [&_a]:text-day-200 [&_a]:underline [&_a]:decoration-dotted [&_a]:underline-offset-2 hover:[&_a]:text-green-300 [&_strong]:text-day-200">
+                    <Markdown content={a} />
+                  </div>
+                </details>
+              ))}
+            </div>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+</div>

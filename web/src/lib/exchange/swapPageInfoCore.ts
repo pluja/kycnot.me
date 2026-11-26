@@ -7,7 +7,8 @@ import { buildSwapUrl } from './swapUrls'
 import type { OgImagePublicTemplateWithProps } from '../ogImageProps'
 
 export type SwapPair = { from: string; to: string }
-export type FaqItem = { id?: string; q: string; a: string }
+export type FaqGroup = 'before' | 'guarantee' | 'help'
+export type FaqItem = { id?: string; group: FaqGroup; q: string; a: string }
 export const SWAP_FAQ_GUARANTEE_ID = 'swap-faq-guarantee'
 
 // Public pair surface. Sitemap + canonical URLs derive from this exact set so
@@ -122,13 +123,6 @@ export function buildTitle(pair: SwapPair | null): string {
   return `Swap ${fromName} to ${toName} Without KYC`
 }
 
-export function buildHeading(pair: SwapPair | null): string {
-  if (!pair) return 'Compare No-KYC Crypto Swap Rates'
-  const fromName = formatCurrencyHumanName(pair.from)
-  const toName = formatCurrencyHumanName(pair.to)
-  return `Swap ${fromName} to ${toName} Without KYC`
-}
-
 export function buildDescription(pair: SwapPair | null): string {
   if (!pair) {
     return 'Compare no-KYC crypto swap rates from privacy-respecting exchanges. Find the best rate for Monero, Bitcoin, Ethereum, USDT, and more.'
@@ -136,6 +130,18 @@ export function buildDescription(pair: SwapPair | null): string {
   const fromName = formatCurrencyHumanName(pair.from)
   const toName = formatCurrencyHumanName(pair.to)
   return `Compare no-KYC ${fromName} to ${toName} swap rates across privacy-respecting exchanges. KYCnot.me sorts live quotes by best market rate and provider trust.`
+}
+
+export function findRelatedSwapPairs(pair: SwapPair, limit: number): SwapPair[] {
+  const sharesCoin = (candidate: SwapPair) =>
+    [candidate.from, candidate.to].some((slug) => slug === pair.from || slug === pair.to)
+  const isCurrent = (candidate: SwapPair) => candidate.from === pair.from && candidate.to === pair.to
+  const isReverse = (candidate: SwapPair) => candidate.from === pair.to && candidate.to === pair.from
+  const related = POPULAR_SWAP_PAIRS.filter((candidate) => sharesCoin(candidate) && !isCurrent(candidate))
+  return [...related.filter(isReverse), ...related.filter((candidate) => !isReverse(candidate))].slice(
+    0,
+    limit
+  )
 }
 
 export function buildOgImageProps(pair: SwapPair | null) {
@@ -154,42 +160,65 @@ export function buildOgImageProps(pair: SwapPair | null) {
   } satisfies OgImagePublicTemplateWithProps
 }
 
+export const FAQ_GROUPS: readonly { id: FaqGroup; title: string; summary: string }[] = [
+  {
+    id: 'before',
+    title: 'Before you swap',
+    summary: 'What KYC-free means and how we pick and rank providers.',
+  },
+  { id: 'guarantee', title: 'The guarantee', summary: 'What the shield on some providers covers, and when.' },
+  {
+    id: 'help',
+    title: 'Help and privacy',
+    summary: 'Who to contact, and what this page does and does not record.',
+  },
+]
+
 // Shared by the visible accordion and the FAQPage JSON-LD.
 export const FAQ_ITEMS: readonly FaqItem[] = [
   {
+    group: 'before',
     q: 'What does KYC-free mean?',
     a: 'KYC (Know Your Customer) is the process where an exchange asks for identity verification before letting you trade. A KYC-free swap lets you exchange crypto without submitting personal documents. That does not mean a provider will accept every coin history without question. Some no-KYC services still refund coins or apply extra checks or fees under their own risk rules.',
   },
   {
+    group: 'before',
     q: 'Is this tool non-custodial?',
     a: 'KYCnot.me itself never holds your funds. We compare rates across providers and link you directly to them. The underlying swap is executed by the provider you choose, so custodial behaviour depends on each one.',
   },
   {
+    group: 'before',
     q: 'Do you charge fees for using the comparison?',
     a: "No. Using KYCnot.me is free. Some providers pay us a referral fee out of their margin, which doesn't change the rate you receive and helps us maintain this site.",
   },
   {
+    group: 'before',
     q: 'Which is the best exchange for a given pair?',
-    a: 'The best exchange depends on your priorities: the cheapest rate, the lowest KYC risk, or the highest trust score. The comparison table is sorted by best rate by default, with the KYC level and provider score visible in each row so you can choose based on what matters to you. You can click any provider row to open more details about its KYC practices and related information.',
+    a: 'It depends on what matters most to you: the most coins for your money, the lowest chance of an ID check, or the most trusted provider. Quotes are sorted by best rate by default, and every one shows its KYC level, score and how far it is from the best quote and the market rate. Open **Details** on any quote for its KYC notes and what users report about it.',
   },
   {
     id: SWAP_FAQ_GUARANTEE_ID,
+    group: 'guarantee',
     q: 'What is the guarantee shown on some providers?',
     a: 'Some providers are covered by a guarantee made possible through our partnership with [OrangeFren](/service/orangefren). On the results page, those providers show a shield, with how much of your swap is covered when the pair includes Bitcoin. This is **not** blanket insurance for every bad outcome. It is only meant for cases where a covered exchange violates its own stated policies to the detriment of our user.',
   },
   {
+    group: 'guarantee',
     q: 'When am I eligible for the guarantee?',
     a: 'The guarantee only applies in strict cases. You must contact us within **4 weeks** of the swap being created and provide enough details for us to review what happened. If the outcome is consistent with the provider’s own stated rules, terms, policy details, KYC level, or warnings shown on KYCnot.me, the guarantee does not apply. This includes cases where a provider reserves the right to request KYC or SoF and actually asks you to complete that verification.',
   },
   {
+    group: 'help',
     q: 'Who should I contact if there is a problem with my swap?',
     a: 'Please contact the support team of the provider you used first. KYCnot.me is a small project run by two people and we do not offer formal support for the swap services listed here. If there is a serious issue or the provider support team is unresponsive, you can contact us through [kycnot.me/about#contact](https://kycnot.me/about#contact) with the provider name and relevant details. We may try to help because we want users to be treated fairly, but we cannot promise direct support or resolution.',
   },
   {
+    group: 'help',
     q: 'Does this website require JavaScript enabled?',
     a: 'No. All core features on KYCnot.me work with JavaScript disabled. Enabling JavaScript only adds convenience features and reduces full-page refreshes. All of our JavaScript code is open source, and we publish source maps so it is easier to inspect.',
   },
   {
+    group: 'help',
     q: 'Do you track usage of the swap feature?',
     a: 'Only as anonymous aggregate counters. We record day-resolution totals like "12 quote fetches for BTC → XMR today" or "5 click-throughs to FixedFloat today" so we can see which exchanges and pairs are popular. We never store IP, browser, session, cookie, user id, or per-event timestamp. No JavaScript tracker is involved: outbound links pass through our `/go/` redirect to count clicks server-side, and the destination URL stays visible in the address bar. Our code is open source, so anyone can inspect exactly what we record and how.',
   },
