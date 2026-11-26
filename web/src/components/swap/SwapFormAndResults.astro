@@ -140,7 +140,6 @@ const marketAmount =
 const market =
   estimate && marketRate !== null && marketAmount !== null
     ? {
-        side: estimate.side,
         amount: formatSwapAmount(marketAmount),
         rateLabel: `1 ${fromOption.code} = ${formatSwapRate(marketRate)} ${toOption.code}`,
       }
@@ -181,6 +180,7 @@ const flipSendAmount = (() => {
       currencies={currencies}
       resultsId={RESULTS_ID}
       flipSendAmount={flipSendAmount}
+      amountSide={amountSide}
       estimate={estimate}
       market={market}
       class="mt-3"

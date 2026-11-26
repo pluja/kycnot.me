@@ -17,10 +17,10 @@ type Props = HTMLAttributes<'form'> & {
   currencies: SwapCurrencies
   resultsId: string
   flipSendAmount?: number
+  amountSide: 'receive' | 'send'
   /** Best quote for the side the visitor is not driving, shown as that input's placeholder. */
   estimate?: { side: 'receive' | 'send'; label: string } | null
-  /** Market amount for the same side as the estimate, shown under that input. */
-  market?: { side: 'receive' | 'send'; amount: string; rateLabel: string } | null
+  market?: { amount: string; rateLabel: string } | null
 }
 
 const {
@@ -28,6 +28,7 @@ const {
   currencies,
   resultsId,
   flipSendAmount,
+  amountSide,
   estimate,
   market,
   class: className,
@@ -48,7 +49,9 @@ const inputClass =
   'w-full min-w-0 appearance-none border-0 bg-transparent p-0 font-mono text-xl font-medium text-white tabular-nums outline-none placeholder:text-day-700 focus:ring-0 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
 
 const panelClass =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl border border-night-700 bg-night-800 px-3 py-3 transition-colors focus-within:border-night-500 sm:px-4'
+  'flex flex-col rounded-xl border border-night-700 bg-night-800 transition-colors focus-within:border-night-500'
+
+const panelBodyClass = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 pt-3 pb-2 sm:px-4'
 
 const labelClass = 'text-[10px] font-semibold tracking-[0.2em] text-day-500 uppercase'
 ---
@@ -78,30 +81,32 @@ const labelClass = 'text-[10px] font-semibold tracking-[0.2em] text-day-500 uppe
   <input type="hidden" name="trigger" value="" data-swap-trigger />
 
   <div class="grid gap-1 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-x-2 sm:gap-y-0">
-    <div class={cn(panelClass, 'sm:pr-8')}>
-      <div class="min-w-0">
-        <label for="swap-send" class={cn(labelClass, 'mb-1.5 block')}>You send</label>
-        <input
-          type="number"
-          id="swap-send"
-          name="sendAmount"
-          value={input.sendAmount}
-          placeholder={placeholderFor('send')}
-          step="any"
-          min="0"
-          inputmode="decimal"
-          class={inputClass}
+    <div class={panelClass}>
+      <div class={cn(panelBodyClass, 'sm:pr-8')}>
+        <div class="min-w-0">
+          <label for="swap-send" class={cn(labelClass, 'mb-1.5 block')}>You send</label>
+          <input
+            type="number"
+            id="swap-send"
+            name="sendAmount"
+            value={input.sendAmount}
+            placeholder={placeholderFor('send')}
+            step="any"
+            min="0"
+            inputmode="decimal"
+            class={inputClass}
+          />
+        </div>
+        <SwapCurrencySelect
+          name="from"
+          selected={input.from}
+          input={input}
+          popular={currencies.popular}
+          other={currencies.other}
+          byValue={currencies.byValue}
         />
-        <SwapMarketHint id="swap-market-send" market={market?.side === 'send' ? market : null} />
       </div>
-      <SwapCurrencySelect
-        name="from"
-        selected={input.from}
-        input={input}
-        popular={currencies.popular}
-        other={currencies.other}
-        byValue={currencies.byValue}
-      />
+      <SwapMarketHint id="swap-market-send" isTypedSide={amountSide === 'send'} market={market ?? null} />
     </div>
 
     <div class="relative z-10 -my-4 flex items-center justify-center sm:-mx-4 sm:my-0">
@@ -117,29 +122,35 @@ const labelClass = 'text-[10px] font-semibold tracking-[0.2em] text-day-500 uppe
       </a>
     </div>
 
-    <div class={cn(panelClass, 'sm:pl-8')}>
-      <div class="min-w-0">
-        <label for="swap-receive" class={cn(labelClass, 'mb-1.5 block')}>You receive</label>
-        <input
-          type="number"
-          id="swap-receive"
-          name="receiveAmount"
-          value={input.receiveAmount}
-          placeholder={placeholderFor('receive')}
-          step="any"
-          min="0"
-          inputmode="decimal"
-          class={inputClass}
+    <div class={panelClass}>
+      <div class={cn(panelBodyClass, 'sm:pl-8')}>
+        <div class="min-w-0">
+          <label for="swap-receive" class={cn(labelClass, 'mb-1.5 block')}>You receive</label>
+          <input
+            type="number"
+            id="swap-receive"
+            name="receiveAmount"
+            value={input.receiveAmount}
+            placeholder={placeholderFor('receive')}
+            step="any"
+            min="0"
+            inputmode="decimal"
+            class={inputClass}
+          />
+        </div>
+        <SwapCurrencySelect
+          name="to"
+          selected={input.to}
+          input={input}
+          popular={currencies.popular}
+          other={currencies.other}
+          byValue={currencies.byValue}
         />
-        <SwapMarketHint id="swap-market-receive" market={market?.side === 'receive' ? market : null} />
       </div>
-      <SwapCurrencySelect
-        name="to"
-        selected={input.to}
-        input={input}
-        popular={currencies.popular}
-        other={currencies.other}
-        byValue={currencies.byValue}
+      <SwapMarketHint
+        id="swap-market-receive"
+        isTypedSide={amountSide === 'receive'}
+        market={market ?? null}
       />
     </div>
   </div>
