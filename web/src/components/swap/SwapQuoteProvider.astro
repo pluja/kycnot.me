@@ -34,7 +34,8 @@ const statusLabel = verificationInfo?.reviewed ? verificationInfo.labelShort : v
   <div class="min-w-0">
     <a
       href={`/service/${encodeURIComponent(serviceSlug)}`}
-      class="block font-title text-sm leading-5 font-semibold wrap-anywhere text-white hover:text-green-400 @4xl:text-[15px]"
+      title={name}
+      class="block font-title text-sm leading-5 font-semibold wrap-anywhere text-white hover:text-green-400 @4xl:truncate @4xl:text-[15px]"
     >
       {name}
     </a>
