@@ -110,9 +110,12 @@ const detailsToggleClass =
             </div>
             {
               quote.stale && (
-                <Tooltip text="Cached rate: the live fetch failed" position="top">
+                <Tooltip
+                  text="No live quote just now, so this is worked out from the exchange's rate in the last few minutes."
+                  position="top"
+                >
                   <span class="rounded-sm bg-yellow-500/15 px-1.5 text-[11px] leading-4 font-medium text-yellow-300">
-                    Stale
+                    Cached
                   </span>
                 </Tooltip>
               )
