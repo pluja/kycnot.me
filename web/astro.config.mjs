@@ -39,12 +39,20 @@ export default defineConfig({
       scope: '/',
       registerType: 'autoUpdate',
       manifest: {
+        id: '/',
         name: 'KYCnot.me',
         short_name: 'KYCnot.me',
         description: 'Find services that respect your privacy',
         theme_color: '#040505',
         background_color: '#171c1b',
-        display: 'minimal-ui',
+        display: 'standalone',
+        shortcuts: [
+          {
+            name: 'Swap crypto without KYC',
+            short_name: 'Swap',
+            url: '/swap',
+          },
+        ],
       },
       pwaAssets: {
         image: './public/favicon.svg',
