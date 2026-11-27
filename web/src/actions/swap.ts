@@ -2,6 +2,7 @@ import { z } from 'astro:content'
 
 import { defineProtectedAction } from '../lib/defineProtectedAction'
 import { getAggregatedQuotesWithServices, type AggregatedResultWithService } from '../lib/exchange/aggregator'
+import { isKnownBot } from '../lib/knownBot'
 import { bump } from '../lib/stats'
 
 const REQUEST_MAX_WAIT_MS = 6_000
@@ -21,7 +22,7 @@ const inputSchema = z.object({
   approvedOnly: formNullish(z.string().optional()).transform(
     (value) => value === 'true' || value === 'on' || value === '1'
   ),
-  // trigger is 'auto' when the page fetched quotes on the visitor's first interaction.
+  // trigger is 'auto' when the page fetched quotes by itself as it was shown.
   trigger: formNullish(z.enum(['auto']).optional()),
 })
 
@@ -32,7 +33,11 @@ export const swapActions = {
     accept: 'form',
     permissions: 'guest',
     input: inputSchema,
-    handler: async (input) => {
+    handler: async (input, context) => {
+      // Crawlers that run JavaScript would load live quotes on every visit. They get
+      // the page as it was, without quotes, and never reach the aggregator.
+      if (isKnownBot(context.request.headers.get('user-agent'))) return null
+
       // sendAmount wins when both sides are set; aggregator needs one direction.
       const sendAmount = input.sendAmount
       const receiveAmount = sendAmount !== undefined ? undefined : input.receiveAmount

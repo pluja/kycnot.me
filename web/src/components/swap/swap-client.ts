@@ -25,26 +25,43 @@ function wireDelegated() {
   document.addEventListener('toggle', onToggle, true)
   document.addEventListener('htmx:afterSettle', syncFormWithResults)
   document.addEventListener('htmx:afterSettle', updateQuoteAges)
+  document.addEventListener('htmx:sendError', dropWaitingSkeleton)
+  document.addEventListener('htmx:responseError', dropWaitingSkeleton)
   setInterval(updateQuoteAges, 10_000)
 }
 
-// Quotes load on the visitor's first interaction, never on page load alone:
-// crawlers render the landing page without input, so they never reach the aggregator.
-const INTERACTION_EVENTS = ['pointermove', 'pointerdown', 'keydown', 'touchstart', 'wheel'] as const
+// Quotes load as soon as the page is shown. A tab opened in the background, or a page
+// prerendered before a click, waits until someone sees it. Known crawlers are turned
+// away on the server, so they never reach the aggregator.
 let autoloadController: AbortController | null = null
 
 function armAutoload() {
   autoloadController?.abort()
   if (!document.querySelector('[data-swap-awaiting-quotes]')) return
+  if (isPageShown()) {
+    submitAutoload()
+    return
+  }
   const controller = new AbortController()
   autoloadController = controller
-  const onFirstInteraction = () => {
+  const onShown = () => {
+    if (!isPageShown()) return
     controller.abort()
     if (document.querySelector('[data-swap-awaiting-quotes]')) submitAutoload()
   }
-  for (const type of INTERACTION_EVENTS) {
-    document.addEventListener(type, onFirstInteraction, { passive: true, signal: controller.signal })
-  }
+  document.addEventListener('visibilitychange', onShown, { signal: controller.signal })
+  document.addEventListener('prerenderingchange', onShown, { signal: controller.signal })
+}
+
+function isPageShown() {
+  const isPrerendering = 'prerendering' in document && document.prerendering === true
+  return document.visibilityState === 'visible' && !isPrerendering
+}
+
+// The waiting skeleton shows from the first paint. When the request fails, nothing
+// replaces it, so it goes rather than look busy forever.
+function dropWaitingSkeleton() {
+  document.querySelector('[data-swap-waiting-skeleton]')?.remove()
 }
 
 function submitAutoload() {
