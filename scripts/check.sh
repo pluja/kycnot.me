@@ -78,6 +78,12 @@ if [ ${#web_files[@]} -gt 0 ]; then
   cd "$root"
 fi
 
+if [ ${#prisma_files[@]} -gt 0 ]; then
+  # The worker's SQL is written by hand, so only this test ties it to the schema.
+  step "worker SQL against the schema"
+  (cd pyworker && .venv/bin/python -m pytest -q tests/test_sql_matches_schema.py)
+fi
+
 if [ ${#prisma_files[@]} -gt 0 ] || [ ${#db_call_files[@]} -gt 0 ]; then
   step "schema drift"
   (cd web && npm run db-drift)
