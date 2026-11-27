@@ -19,7 +19,6 @@ sync-all.sh
 *codex*
 *omx*
 /aggregator/
-/aggregator-go/
 /deploykit/
 *.md
 !README.md
