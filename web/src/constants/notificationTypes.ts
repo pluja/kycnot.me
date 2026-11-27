@@ -138,6 +138,11 @@ export const {
       icon: 'ri:building-4-line',
     },
     {
+      id: 'SERVICE_SITE_STILL_DOWN',
+      label: 'Website still offline',
+      icon: 'ri:wifi-off-line',
+    },
+    {
       id: 'EXPERIENCE_RESOLVED_BY_MODERATORS',
       label: 'Problem marked resolved',
       icon: 'ri:checkbox-circle-line',

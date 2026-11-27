@@ -84,7 +84,8 @@ export const {
       value: 'monitor:view',
       slug: 'monitor-view',
       label: 'View site monitor',
-      description: 'See which service websites are down, and get notified when one goes offline.',
+      description:
+        'See which service websites are down, and get notified when one goes offline, stays down or returns.',
       icon: 'ri:pulse-line',
     },
     {

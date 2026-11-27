@@ -9,6 +9,7 @@ import { authorDisplayName } from './authorName'
 import { makeCommentUrl } from './commentsWithReplies'
 import { getEventDisplay } from './eventKind'
 import { PROOF_REQUEST_DAYS } from './proofRequests'
+import { SITE_STILL_DOWN_DAYS } from './siteStatus'
 
 import type { NotificationAction } from './serverEventsTypes'
 import type { Prisma } from '@prisma/client'
@@ -247,6 +248,11 @@ export function makeNotificationTitle(
         ? `Your affiliation with ${notification.aboutService.name} was removed`
         : 'Your service affiliation was removed'
     }
+    case 'SERVICE_SITE_STILL_DOWN': {
+      return notification.aboutService
+        ? `${notification.aboutService.name} website still offline`
+        : 'A service website is still offline'
+    }
     case 'EXPERIENCE_RESOLVED_BY_MODERATORS': {
       return notification.aboutComment
         ? `Your problem with ${notification.aboutComment.service.name} was marked resolved`
@@ -305,6 +311,9 @@ export function makeNotificationContent(notification: NotificationDisplay): stri
     }
     case 'SERVICE_AFFILIATION_REVOKED': {
       return `The kycnotme-verify TXT record was missing ${CLAIM_MAX_FAILED_CHECKS.toString()} days in a row, or the domain changed owners. Add the record again to claim it back.`
+    }
+    case 'SERVICE_SITE_STILL_DOWN': {
+      return `No address has answered for ${SITE_STILL_DOWN_DAYS.toString()} days.`
     }
     case 'EXPERIENCE_RESOLVED_BY_MODERATORS': {
       return 'Your review shows the reason. If it isn\'t solved, reply to your review and set "Any problem now?" to "Yes, unresolved".'
@@ -475,6 +484,18 @@ export function makeNotificationActions(
             : `${origin}/account`,
         },
       ]
+    }
+    case 'SERVICE_SITE_STILL_DOWN': {
+      return notification.aboutService
+        ? [
+            {
+              action: 'view',
+              title: 'View',
+              ...iconNameAndUrl('ri:arrow-right-line'),
+              url: `${origin}/service/${notification.aboutService.slug}#events`,
+            },
+          ]
+        : []
     }
     case 'EXPERIENCE_RESOLVED_BY_MODERATORS': {
       return notification.aboutComment

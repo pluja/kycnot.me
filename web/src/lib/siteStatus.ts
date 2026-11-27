@@ -3,6 +3,8 @@ import { max, subDays, subHours } from 'date-fns'
 import type { Prisma, SiteFront, SiteTorAccess } from '@prisma/client'
 
 export const UPTIME_WINDOW_DAYS = 90
+// Mirrors STILL_DOWN_AFTER_DAYS in pyworker/pyworker/tasks/site_monitor.py.
+export const SITE_STILL_DOWN_DAYS = 14
 
 // A status this old says the monitor stopped, not how the site is doing.
 const STALE_AFTER_HOURS = 6

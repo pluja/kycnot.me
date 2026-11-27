@@ -48,6 +48,19 @@ RUN_LOCK_NAME = "pyworker.site_monitor"
 MONITORED_SERVICE = """s."serviceVisibility" = 'PUBLIC' AND s."verificationStatus" <> 'VERIFICATION_FAILED'"""
 # Mirrors monitor:view in web/src/constants/capabilities.ts.
 MONITOR_CAPABILITY = "monitor:view"
+# Staff are reminded once when an outage has lasted this long. Mirrors SITE_STILL_DOWN_DAYS in
+# web/src/lib/siteStatus.ts.
+STILL_DOWN_AFTER_DAYS = 14
+
+# What the sites of each service add up to: reachable when any address answers.
+SERVICE_REACH = """
+    SELECT ss."serviceId",
+      bool_or(ss.status = 'UP') AS reachable,
+      bool_or(ss.status = 'DOWN') AS has_down,
+      max(ss."statusSince") FILTER (WHERE ss.status = 'DOWN') AS down_since,
+      min(ss."statusSince") FILTER (WHERE ss.status = 'UP') AS up_since
+    FROM "ServiceSite" ss GROUP BY ss."serviceId"
+"""
 
 Site = Dict[str, Any]
 WantedSite = Tuple[int, str, str]
@@ -154,6 +167,7 @@ class SiteMonitorTask(Task):
         results["events"] = self._post_events()
         results["onion_suggestions"] = self._suggest_onion_fixes()
         self._prune_history()
+        results["reminders"] = self._remind_staff_of_long_outages()
         self.logger.info(f"Site monitor: {results}")
         return results
 
@@ -350,14 +364,6 @@ class SiteMonitorTask(Task):
 
         Moderators stay in charge: an offline event of theirs stops the monitor from posting its own and is never
         closed for them, and an event they ended or deleted during an outage is not posted again."""
-        reach = """
-            SELECT ss."serviceId",
-              bool_or(ss.status = 'UP') AS reachable,
-              bool_or(ss.status = 'DOWN') AS has_down,
-              max(ss."statusSince") FILTER (WHERE ss.status = 'DOWN') AS down_since,
-              min(ss."statusSince") FILTER (WHERE ss.status = 'UP') AS up_since
-            FROM "ServiceSite" ss GROUP BY ss."serviceId"
-        """
         offline_event_of_this_outage = """
             SELECT 1 FROM "Event" e
             WHERE e."serviceId" = s.id AND e.title = %(offline_title)s
@@ -375,7 +381,7 @@ class SiteMonitorTask(Task):
                         || to_char(r.down_since, 'FMMonth FMDD, YYYY')
                         || '. We check every 10 minutes and will post here when it is back.',
                       'WARNING', 'EVENT', 'NEGATIVE', 'MONITOR', r.down_since, TRUE
-                    FROM "Service" s JOIN ({reach}) r ON r."serviceId" = s.id
+                    FROM "Service" s JOIN ({SERVICE_REACH}) r ON r."serviceId" = s.id
                     WHERE {MONITORED_SERVICE} AND r.has_down AND NOT r.reachable
                       AND r.down_since < NOW() - INTERVAL '{OFFLINE_EVENT_AFTER_HOURS} hours'
                       AND NOT EXISTS ({offline_event_of_this_outage})
@@ -389,7 +395,7 @@ class SiteMonitorTask(Task):
                     f"""
                     WITH closed AS (
                       UPDATE "Event" e SET "endedAt" = NOW(), "updatedAt" = NOW()
-                      FROM "Service" s JOIN ({reach}) r ON r."serviceId" = s.id
+                      FROM "Service" s JOIN ({SERVICE_REACH}) r ON r."serviceId" = s.id
                       WHERE e."serviceId" = s.id AND e.title = %(offline_title)s AND e.origin = 'MONITOR'
                         AND e."endedAt" IS NULL AND e."deletedAt" IS NULL
                         AND r.reachable
@@ -404,16 +410,18 @@ class SiteMonitorTask(Task):
                       -- The same start and end mark a point in time, not something still going on.
                       'NORMAL', 'EVENT', 'POSITIVE', 'MONITOR', NOW(), NOW(), TRUE
                     FROM closed
+                    RETURNING id
                     """,
                     titles,
                 )
-                closed = cursor.rowcount
+                online_event_ids = [row[0] for row in cursor.fetchall()]
+                self._notify_staff(cursor, online_event_ids)
             conn.commit()
-        return {"opened": len(opened_event_ids), "closed": closed}
+        return {"opened": len(opened_event_ids), "closed": len(online_event_ids)}
 
     def _notify_staff(self, cursor: Any, event_ids: List[int]) -> None:
-        """Tells admins and holders of the monitor capability about new offline events. The trigger on the event has
-        told the followers of the service by now, so a staff member who follows it is not told twice."""
+        """Tells admins and holders of the monitor capability about events the monitor just posted. The trigger on
+        the event has told the followers of the service by now, so a staff member who follows it is not told twice."""
         if not event_ids:
             return
         cursor.execute(
@@ -430,6 +438,37 @@ class SiteMonitorTask(Task):
             """,
             (event_ids, MONITOR_CAPABILITY),
         )
+
+    def _remind_staff_of_long_outages(self) -> int:
+        """Tells staff once when an offline event of the monitor has stayed open for STILL_DOWN_AFTER_DAYS and no
+        address answers yet. The reminder is only due during one day, so someone who gets the capability later is
+        not told about every old outage at once."""
+        with get_db_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    f"""
+                    INSERT INTO "Notification" ("userId", type, "aboutServiceId", "aboutEventId")
+                    SELECT u.id, 'SERVICE_SITE_STILL_DOWN', e."serviceId", e.id
+                    FROM "Event" e
+                      JOIN "Service" s ON s.id = e."serviceId"
+                      JOIN ({SERVICE_REACH}) r ON r."serviceId" = s.id
+                      CROSS JOIN "User" u
+                    WHERE e.title = %(offline_title)s AND e.origin = 'MONITOR'
+                      AND e."endedAt" IS NULL AND e."deletedAt" IS NULL AND e.visible
+                      AND e."startedAt" < NOW() - INTERVAL '{STILL_DOWN_AFTER_DAYS} days'
+                      AND e."startedAt" > NOW() - INTERVAL '{STILL_DOWN_AFTER_DAYS + 1} days'
+                      AND {MONITORED_SERVICE} AND r.has_down AND NOT r.reachable
+                      AND (u.admin OR %(capability)s = ANY(u.capabilities))
+                      AND NOT EXISTS (
+                        SELECT 1 FROM "Notification" n
+                        WHERE n."userId" = u.id AND n.type = 'SERVICE_SITE_STILL_DOWN' AND n."aboutEventId" = e.id
+                      )
+                    """,
+                    {"offline_title": OFFLINE_TITLE, "capability": MONITOR_CAPABILITY},
+                )
+                reminded = cursor.rowcount
+            conn.commit()
+        return reminded
 
     def _suggest_onion_fixes(self) -> int:
         """Files one note-only suggestion per service whose onion addresses look wrong: listed ones that stayed

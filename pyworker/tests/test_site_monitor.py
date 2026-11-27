@@ -1,3 +1,4 @@
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -277,22 +278,21 @@ def test_the_lock_is_released_even_when_the_run_fails():
     assert "pg_advisory_unlock" in connection.execute.call_args.args[0]
 
 
-def test_staff_are_told_about_each_offline_event_the_monitor_opens():
+def test_staff_are_told_when_the_monitor_posts_an_offline_or_a_back_online_event():
     task = _task()
     with patch.object(monitor, "get_db_connection") as connection:
         cursor = connection.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
-        cursor.fetchall.return_value = [(41,), (42,)]
-        cursor.rowcount = 0
-        assert task._post_events() == {"opened": 2, "closed": 0}
-    notified = [
+        cursor.fetchall.side_effect = [[(41,), (42,)], [(43,)]]
+        assert task._post_events() == {"opened": 2, "closed": 1}
+    notified_of_events = [
         call.args[1]
         for call in cursor.execute.call_args_list
-        if 'INSERT INTO "Notification"' in call.args[0]
+        if "'EVENT_CREATED'" in call.args[0]
     ]
-    assert notified == [([41, 42], "monitor:view")]
+    assert notified_of_events == [([41, 42], "monitor:view"), ([43], "monitor:view")]
 
 
-def test_nobody_is_notified_when_no_offline_event_was_opened():
+def test_nobody_is_notified_of_an_event_when_the_monitor_posted_none():
     task = _task()
     with patch.object(monitor, "get_db_connection") as connection:
         cursor = connection.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
@@ -300,8 +300,7 @@ def test_nobody_is_notified_when_no_offline_event_was_opened():
         cursor.rowcount = 0
         assert task._post_events() == {"opened": 0, "closed": 0}
     assert not any(
-        'INSERT INTO "Notification"' in call.args[0]
-        for call in cursor.execute.call_args_list
+        "'EVENT_CREATED'" in call.args[0] for call in cursor.execute.call_args_list
     )
 
 
@@ -318,6 +317,7 @@ def test_scam_listings_are_left_out_of_every_query_that_picks_services():
         task._sync_sites()
         task._post_events()
         task._suggest_onion_fixes()
+        task._remind_staff_of_long_outages()
     statements = [call.args[0] for call in query.call_args_list] + [
         call.args[0] for call in cursor.execute.call_args_list
     ]
@@ -327,5 +327,38 @@ def test_scam_listings_are_left_out_of_every_query_that_picks_services():
         for sql in statements
         if '"Service" s' in sql and 'UPDATE "Event"' not in sql
     ]
-    assert len(picking_services) == 4
+    assert len(picking_services) == 5
     assert all(monitor.MONITORED_SERVICE in sql for sql in picking_services)
+
+
+def test_the_long_outage_reminder_is_due_for_one_day_and_only_while_the_site_is_down():
+    task = _task()
+    with patch.object(monitor, "get_db_connection") as connection:
+        cursor = connection.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
+        cursor.rowcount = 5
+        assert task._remind_staff_of_long_outages() == 5
+    sql, params = cursor.execute.call_args.args
+    for condition in (
+        "INTERVAL '14 days'",
+        "INTERVAL '15 days'",
+        "e.origin = 'MONITOR'",
+        'e."endedAt" IS NULL',
+        'e."deletedAt" IS NULL',
+        "e.visible",
+        "NOT r.reachable",
+        monitor.MONITORED_SERVICE,
+    ):
+        assert condition in sql
+    assert params == {"offline_title": "Website offline", "capability": "monitor:view"}
+
+
+def test_the_web_app_names_the_same_number_of_days_in_the_reminder():
+    site_status = (
+        Path(__file__).resolve().parents[2] / "web" / "src" / "lib" / "siteStatus.ts"
+    )
+    if not site_status.is_file():
+        pytest.skip(f"{site_status} is not part of this checkout")
+    assert (
+        f"export const SITE_STILL_DOWN_DAYS = {monitor.STILL_DOWN_AFTER_DAYS}\n"
+        in site_status.read_text()
+    )

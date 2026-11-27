@@ -491,6 +491,8 @@ enum NotificationType {
   SERVICE_AFFILIATION_CHECK_FAILED
   SERVICE_AFFILIATION_REVOKED
   EXPERIENCE_RESOLVED_BY_MODERATORS
+  /// The site monitor's reminder that a service's website has stayed down. Sent to staff.
+  SERVICE_SITE_STILL_DOWN
 }
 
 enum CommentStatusChange {
