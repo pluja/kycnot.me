@@ -1,6 +1,7 @@
 ---
 import { Icon } from 'astro-icon/components'
 
+import { cn } from '../../lib/cn'
 import { formatCurrencyHumanName, lookupLabel } from '../../lib/exchange/swapPageInfoCore'
 
 import type { SwapPair } from '../../lib/exchange/swapPageInfoCore'
@@ -19,9 +20,10 @@ const coins = pair
     }))
   : null
 
-const promises = [
+const promises: { icon: string; label: string; className?: string }[] = [
   ...(exchangeCount > 0 ? [{ icon: 'ri:scales-3-line', label: `${String(exchangeCount)} exchanges` }] : []),
-  { icon: 'ri:safe-2-line', label: 'We never hold funds' },
+  // All four need about 450px. Narrower phones drop this one so the rest stay on one line.
+  { icon: 'ri:safe-2-line', label: 'No custody', className: 'max-[459px]:hidden' },
   { icon: 'ri:price-tag-3-line', label: 'No fees added' },
   { icon: 'ri:eye-off-line', label: 'No trackers' },
 ]
@@ -54,10 +56,10 @@ const promises = [
       )
     }
   </h1>
-  <ul class="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-day-400">
+  <ul class="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-day-400 sm:gap-x-4">
     {
       promises.map((promise) => (
-        <li class="inline-flex items-center gap-1">
+        <li class={cn('inline-flex items-center gap-1', promise.className)}>
           <Icon name={promise.icon} class="size-3.5 shrink-0 text-green-400/80" aria-hidden="true" />
           {promise.label}
         </li>
