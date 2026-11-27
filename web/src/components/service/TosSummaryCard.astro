@@ -4,7 +4,6 @@ import { Icon } from 'astro-icon/components'
 import { countOf } from '../../lib/pluralize'
 import { countTosHighlightRatings, isTosReviewable, TOS_REVIEW_ANCHOR } from '../../lib/tosHighlights'
 import Markdown from '../Markdown.astro'
-import Tooltip from '../Tooltip.astro'
 
 import type { ServiceDetail } from '../../lib/serviceDetail'
 
@@ -34,16 +33,10 @@ const highlightCounts = countTosHighlightRatings(service.tosReview?.highlights ?
       </div>
       <p class="mt-2 flex flex-wrap items-center gap-y-1 text-sm text-day-400 [&>*+*]:before:mx-2.5 [&>*+*]:before:text-day-600 [&>*+*]:before:content-['·']">
         {highlightCounts.map((rating) => (
-          <Tooltip
-            text={countOf(rating.count, rating.countLabel.one, rating.countLabel.many)}
-            position="top"
-            class="inline-flex items-center"
-          >
-            <span class="inline-flex items-center gap-1 tabular-nums">
-              <Icon name={rating.icon} class="size-4 text-day-500" />
-              {rating.count}
-            </span>
-          </Tooltip>
+          <span class="inline-flex items-center gap-1 tabular-nums">
+            <Icon name={rating.icon} class="size-4 text-day-500" />
+            {countOf(rating.count, rating.countLabel.one, rating.countLabel.many)}
+          </span>
         ))}
         <span class="inline-flex">
           <a

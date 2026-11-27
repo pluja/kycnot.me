@@ -150,10 +150,23 @@ void test('the costliest caveat is the headline, the rest a count', () => {
   assert.deepEqual(answer.caveats, caveats)
 })
 
-void test('a single caveat is the headline on its own', () => {
-  const answer = makeSafetyAnswer({ ...base, caveats: [{ title: 'No-refund policy' }] })
+void test('a single caveat is the headline on its own, not listed again', () => {
+  const answer = makeSafetyAnswer({
+    ...base,
+    caveats: [{ title: 'No-refund policy', href: '#attribute-no-refunds' }],
+  })
+  assert.equal(answer.answer, 'No-refund policy')
+  assert.equal(answer.detail, 'Nothing on record against it.')
+  assert.equal(answer.caveats, undefined)
+  assert.equal(answer.answerHref, '#attribute-no-refunds')
+})
+
+void test('a single caveat with its own detail is still listed under the headline', () => {
+  const caveats = [{ title: 'No-refund policy', note: 'Refunds only as store credit.' }]
+  const answer = makeSafetyAnswer({ ...base, caveats })
   assert.equal(answer.answer, 'No-refund policy')
   assert.equal(answer.detail, 'Nothing on record against it. One thing to know:')
+  assert.deepEqual(answer.caveats, caveats)
 })
 
 void test('hasBeenReviewed only counts states where a person looked', () => {

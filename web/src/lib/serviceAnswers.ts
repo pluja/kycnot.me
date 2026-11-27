@@ -36,6 +36,8 @@ export type ServiceAnswer = {
   detailMd?: string
   // caveats are named exceptions to the headline, costliest first.
   caveats?: Caveat[]
+  // answerHref links the headline itself, when it is a caveat that would otherwise be listed again below it.
+  answerHref?: string
   // incidents are the ones behind the headline, worst first, each linking to its card.
   incidents?: IncidentLink[]
 }
@@ -321,6 +323,15 @@ export function makeSafetyAnswer({
   // reader something, "2 caveats" only tells them to keep reading. Caveats
   // arrive sorted, costliest first.
   const first = caveats[0]
+  // A lone caveat with nothing to add beyond its title is the headline already; listing it again repeats it.
+  if (first && caveats.length === 1 && !first.note?.trim() && ongoing.length === 0) {
+    return {
+      tone: 'caution',
+      answer: first.title,
+      detail: [shortRecord, 'Nothing on record against it.'].filter(Boolean).join(' '),
+      answerHref: first.href,
+    }
+  }
   if (first) {
     const others = caveats.length - 1
     return {
