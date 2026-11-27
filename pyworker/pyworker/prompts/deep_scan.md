@@ -32,15 +32,16 @@ Produce a single JSON object with all of the following fields:
 
 6. **kycPolicyNotesMd**: what a reader should know about identity checks before signing up. It is shown under the KYC verdict on the service page, so it must be easy to read at a glance, including for readers whose first language is not English.
 
-   - **Two or three short sentences, 60 words at most.** In this order: what sets KYC off, what they ask you for, and what happens to your money or account if you refuse or they suspect you.
+   - **Two short sentences, 35 words at most.** In this order: what sets KYC off, what they ask you for, and what happens to your money or account if you refuse or they suspect you. Leave out whatever does not change that picture.
    - **Plain words.** Say "ask for ID" rather than "mandate identity verification", "hold your money" rather than "suspend the transaction pending review". Write KYC and AML as plain acronyms; no other legal or compliance jargon. Treat the reader as an intelligent adult who is in a hurry.
-   - **When the corpus never mentions KYC, AML or identity checks**, say so in the first sentence, then give the identity-relevant facts it does state: what sign-up asks for, which payment methods are accepted, and any clause about legal requests, sanctions or prohibited users. Silence on KYC is a finding; describe what surrounds it rather than leaving the field empty.
+   - **When the corpus never mentions KYC, AML or identity checks**, say so in the first sentence, then use the second for the one identity-relevant fact that matters most: what sign-up asks for, a payment method that ties you to your identity, or a clause about legal requests, sanctions or prohibited users. Silence on KYC is a finding; describe what surrounds it rather than leaving the field empty.
+   - **Say what avoids the check.** When some payment methods, amounts or steps are never checked, name them: a reader choosing how to pay needs that most. Keep any clause that lets them ask you for more information.
    - **Money and accounts only in relation to identity:** what they can hold, freeze or keep if you refuse or fail a check. Fees, refunds, cancellations and other terms unrelated to identity do not belong here.
    - **Bold only the words a reader scans for:** the trigger, the data asked for, the consequence. About one bold span per sentence, never a whole sentence.
    - Plain sentences only. No headings, links, lists, quotes or line breaks. Do not repeat the `summary`.
    - Empty string only when the corpus is unusable.
 
-   Example of the tone, for a service with rare checks: "No registration or ID is needed for a normal swap. If a deposit is **flagged for criminal activity or high risk**, they hold the trade, ask for **proof of where the funds came from**, and may ask for **ID** before refunding you."
+   Example of the tone and length, for a service with rare checks: "No ID is needed for a normal swap. If a deposit is **flagged as high risk**, they hold the trade and may ask for **ID or proof of funds** before refunding you."
 
 7. **kycLevelRationale**: one short paragraph (1-3 sentences) explaining why you chose the kycLevel value, citing the specific clause types that drove the decision. Plain text, no markdown.
 

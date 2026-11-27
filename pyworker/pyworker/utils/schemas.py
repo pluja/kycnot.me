@@ -261,7 +261,7 @@ DEEP_SCAN = PromptSchema(
     ts_type="""type DeepScan = {
     /** 0=Guaranteed no KYC, 1=No KYC mention, 2=Rare KYC, 3=Shotgun KYC, 4=Mandatory KYC */
     kycLevel: 0 | 1 | 2 | 3 | 4
-    /** Less than 260 characters. What the terms mean for someone using the service. */
+    /** Two sentences, at most 200 characters. What the terms mean for someone using the service. */
     summary: MarkdownString
     complexity: 'high' | 'low' | 'medium'
     highlights: {
@@ -287,7 +287,7 @@ DEEP_SCAN = PromptSchema(
         quote: string
         sourceUrl: string
     }[]
-    /** Two or three plain sentences on identity checks, bold on the scan words only. Empty only when the corpus is unusable. */
+    /** Two short plain sentences on identity checks, 35 words at most, bold on the scan words only. Empty only when the corpus is unusable. */
     kycPolicyNotesMd: MarkdownString
     /** One short paragraph explaining why kycLevel was chosen. */
     kycLevelRationale: string

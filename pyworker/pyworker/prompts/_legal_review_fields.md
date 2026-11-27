@@ -7,6 +7,7 @@ Many readers do not have English as a first language and many read a machine tra
 - **Everyday words.** The plainest verb that carries the meaning: gives, gets, keeps, asks for, pays back, hands over.
 - **Somebody does something.** Keep the actor in the sentence: "they freeze your funds", not "funds are frozen"; "they suspect the transaction", not "the transaction is suspected".
 - **Speak to the reader.** "You have 3 days", not "users have 3 days".
+- **No dashes between words.** Never use an em dash (—) or en dash (–) to join or break up a sentence. Use a comma, or start a new sentence.
 
 Do not hedge where the document does not. "Usually", "typically", "generally" and "in most cases" turn a right the service reserved into a tendency you have no evidence for: a clause saying the service may refuse a refund does not mean it usually grants one. Say what the clause permits.
 
@@ -23,16 +24,16 @@ Do not hedge where the document does not. "Usually", "typically", "generally" an
 
    Rate the service on its own terms. Checks a third party may run (a partner exchange an aggregator routes to, a payment processor, an optional guarantee or add-on) belong in the highlights and attributes, not in the level.
 
-2. **summary** (max 260 chars, markdown). What these terms mean for someone who uses the service.
+2. **summary** (two sentences, 200 characters at most, markdown). What these terms mean for someone who uses the service.
 
-   **Open with a power or an obligation**, the most consequential one: something the service may do to a user, or something it demands of them. Not with what the service is, offers, provides or allows, and not with where it is registered. "CCE Cash can freeze your funds" opens correctly; "CCE Cash offers swaps without registration" does not, even though it is true. Then give the next most consequential, and the next, while they fit.
+   **Open with a power or an obligation**, the most consequential one: something the service may do to a user, or something it demands of them. Not with what the service is, offers, provides or allows, and not with where it is registered. "CCE Cash can freeze your funds" opens correctly; "CCE Cash offers swaps without registration" does not, even though it is true. Then give the next most consequential in the second sentence. A point left out of the summary is not dropped: it still gets its own highlight when it matters to the reader.
 
    A reader who reads this line and nothing else should come away knowing what the terms say.
 
    The highlights carry the individual clauses; the summary is the picture they add up to. Compare:
 
    - Describes the document, and tells the reader nothing: "WizardSwap is a non-custodial cryptocurrency exchange FAQ outlining fee structures, exchange rate recalculations for delayed transactions, and policies regarding stolen funds."
-   - Summarizes the terms: "WizardSwap can freeze and seize funds it judges to be stolen. Fees vary by coin and reach 10% on illiquid pairs. A failed trade is refunded minus the network fee."
+   - Summarizes the terms: "WizardSwap can freeze and seize funds it judges to be stolen. Fees reach 10% on illiquid pairs, and a failed trade is refunded minus the network fee."
 
    No promotional adjectives, and no aspirational phrasing like "ensures" or "is committed to".
 

@@ -53,8 +53,8 @@ REVIEWABLE_STATUSES = ("VERIFICATION_SUCCESS", "APPROVED")
 # the text is somewhere in the corpus, so without a ceiling a model could
 # "quote" the entire terms and pass.
 MAX_EVIDENCE_CHARS = 600
-# Three sentences with a few bold spans; the prompt asks for 60 words.
-MAX_KYC_NOTES_CHARS = 600
+# Two sentences with a few bold spans; the prompt asks for 35 words. Notes past this are dropped, not trimmed.
+MAX_KYC_NOTES_CHARS = 320
 # Block markers only count at a line start, so "over 18. They" and "> 5 BTC"
 # inside a sentence stay prose. Links and images are structure anywhere.
 KYC_NOTES_BLOCK_MARKER = re.compile(r"^\s*(#{1,6}\s|[-*+]\s|\d+\.\s|>\s)", re.MULTILINE)
@@ -628,7 +628,7 @@ class DeepScanTask(Task):
     def _usable_kyc_notes(self, notes: str, warnings: List[Dict[str, Any]]) -> str:
         """The notes as one line, or nothing when they break the format.
 
-        The prompt caps them at three plain sentences because they sit under the
+        The prompt caps them at two plain sentences because they sit under the
         verdict on the service page. Text past the cap, or carrying structure,
         is not shortened here: a reviewer cannot tell a trimmed proposal from a
         complete one, so it is dropped and the reviewer is told in the warnings.
