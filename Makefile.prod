@@ -21,7 +21,7 @@ DEFAULT_KEEP ?= 10
 .SILENT:
 
 .PHONY: help import-triggers migrate-deploy migrate-status dump-db dump-db-no-migrations \
-        prune-backups import-db db-shell logs sync-prod scrub-credentials _assert-preprod
+        prune-backups import-db db-shell logs sync-prod scrub-credentials staff-tokens _assert-preprod
 
 help:  ## List targets
 	@awk 'BEGIN{FS=":.*##"} /^[a-zA-Z0-9_-]+:.*##/ {printf "  \033[36m%-24s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -153,6 +153,36 @@ case "$$STACK" in
 esac
 endef
 
+# Staff log in on preprod with the tokens in .env: PREPROD_STAFF_TOKENS="name=token,name=token". The site
+# refuses the dev admin token on a production-mode build. Inlined rather than called through $(MAKE): a recipe
+# that calls make runs even under `make -n`, which would turn a dry run of the scrub into a real one.
+define SET_STAFF_TOKENS
+ENTRIES=$$(sed -n 's/^PREPROD_STAFF_TOKENS=//p' .env | tr -d "\"'\r" | tr ',' '\n' | sed '/^[[:space:]]*$$/d')
+if [ -z "$$ENTRIES" ]; then
+	echo "PREPROD_STAFF_TOKENS is not set in .env: no staff login was set."
+fi
+while IFS='=' read -r name token; do
+	[ -n "$$name" ] || continue
+	# The site hashes a token in lowercase, without dashes or spaces.
+	clean=$$(printf '%s' "$$token" | tr -d ' -' | tr 'A-Z' 'a-z')
+	if ! printf '%s' "$$clean" | grep -qE '^[a-z]{16}[0-9]{4}$$'; then
+		echo "PREPROD_STAFF_TOKENS: the token of '$$name' is not in the site's format (xxxx-xxxx-xxxx-xxxx-0000)" >&2
+		exit 1
+	fi
+	# Only the hash leaves this shell, so the token shows in no process list and no database log.
+	hash=$$(printf '%s' "$$clean" | sha512sum | cut -d' ' -f1)
+	result=$$(docker compose exec -T database psql -U $${POSTGRES_USER:-kycnot} -d $${POSTGRES_DATABASE:-kycnot} \
+		-At -v ON_ERROR_STOP=1 -v name="$$name" -v hash="$$hash" <<-'SQL'
+		WITH updated AS (
+			UPDATE "User" SET "secretTokenHash" = :'hash' WHERE name = :'name' RETURNING name
+		)
+		SELECT 'Staff token set for ' || name FROM updated;
+		SQL
+	)
+	echo "$${result:-No account named $$name: staff token skipped}"
+done <<< "$$ENTRIES"
+endef
+
 _assert-preprod:
 	$(ASSERT_PREPROD)
 
@@ -173,6 +203,11 @@ scrub-credentials:  ## Void every real login, install a dev admin token (preprod
 		WHERE id = (SELECT id FROM "User" WHERE admin ORDER BY id LIMIT 1)
 		RETURNING 'Log in as ' || name || ' with token: ' || :'tok' AS result;
 		SQL
+	$(SET_STAFF_TOKENS)
+
+staff-tokens:  ## Give the accounts in PREPROD_STAFF_TOKENS their login tokens (preprod only)
+	$(ASSERT_PREPROD)
+	$(SET_STAFF_TOKENS)
 
 sync-prod:  ## Restore newest prod dump, then scrub credentials (preprod only)
 	$(ASSERT_PREPROD)
