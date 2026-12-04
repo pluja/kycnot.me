@@ -8,8 +8,10 @@ import { visit, EXIT } from 'unist-util-visit'
 
 import { DEPLOYMENT_MODE } from '../lib/client/envVariables'
 
+import { cacheMarkdownRenders } from './markdownRenderCache'
 import { siteOrigin } from './urls'
 
+import type { MarkdownRenderOptions } from './markdownRenderCache'
 import type { Options as SanitizeSchema } from 'rehype-sanitize'
 
 /** A string containing Markdown. */
@@ -67,46 +69,49 @@ function rehypeLinkRelPlugin(linkRel: string[]) {
     }
 }
 
-export async function markdownToHtml(
-  md: string,
-  options: { allowImages?: boolean; allowRawHtml?: boolean; linkRel?: string[] } = {}
-) {
+// `allowRawHtml` is for trusted sources only (e.g. blog posts authored
+// in-repo). It enables raw HTML so authored anchors with `rel="sponsored"`
+// survive into the output. NEVER pass this for user-generated content
+// (comments, suggestions): even with sanitization on top, the looser
+// parsing surface adds risk.
+async function renderMarkdown(md: string, options: MarkdownRenderOptions) {
+  const sanitizeSchema: SanitizeSchema = {
+    ...defaultSchema,
+    tagNames: options.allowImages
+      ? defaultSchema.tagNames
+      : defaultSchema.tagNames?.filter((t) => t !== 'img'),
+    attributes: options.allowRawHtml
+      ? {
+          ...defaultSchema.attributes,
+          a: [
+            ...(defaultSchema.attributes?.a ?? []),
+            ['rel', 'nofollow', 'noopener', 'noreferrer', 'sponsored'],
+          ],
+        }
+      : defaultSchema.attributes,
+  }
+
+  const processor = options.allowRawHtml
+    ? remark()
+        .use(remarkGfm)
+        .use(remarkRehype, { allowDangerousHtml: true })
+        .use(rehypeRaw)
+        .use(rehypeSanitize, sanitizeSchema)
+    : remark().use(remarkGfm).use(remarkRehype).use(rehypeSanitize, sanitizeSchema)
+
+  return String(
+    await processor
+      .use(rehypeLinkRelPlugin(options.linkRel ?? []))
+      .use(rehypeStringify)
+      .process(md)
+  )
+}
+
+const renderMarkdownCached = cacheMarkdownRenders(renderMarkdown)
+
+export async function markdownToHtml(md: string, options: MarkdownRenderOptions = {}) {
   try {
-    // `allowRawHtml` is for trusted sources only (e.g. blog posts authored
-    // in-repo). It enables raw HTML so authored anchors with `rel="sponsored"`
-    // survive into the output. NEVER pass this for user-generated content
-    // (comments, suggestions): even with sanitization on top, the looser
-    // parsing surface adds risk.
-    const sanitizeSchema: SanitizeSchema = {
-      ...defaultSchema,
-      tagNames: options.allowImages
-        ? defaultSchema.tagNames
-        : defaultSchema.tagNames?.filter((t) => t !== 'img'),
-      attributes: options.allowRawHtml
-        ? {
-            ...defaultSchema.attributes,
-            a: [
-              ...(defaultSchema.attributes?.a ?? []),
-              ['rel', 'nofollow', 'noopener', 'noreferrer', 'sponsored'],
-            ],
-          }
-        : defaultSchema.attributes,
-    }
-
-    const processor = options.allowRawHtml
-      ? remark()
-          .use(remarkGfm)
-          .use(remarkRehype, { allowDangerousHtml: true })
-          .use(rehypeRaw)
-          .use(rehypeSanitize, sanitizeSchema)
-      : remark().use(remarkGfm).use(remarkRehype).use(rehypeSanitize, sanitizeSchema)
-
-    return String(
-      await processor
-        .use(rehypeLinkRelPlugin(options.linkRel ?? []))
-        .use(rehypeStringify)
-        .process(md)
-    )
+    return await renderMarkdownCached(md, options)
   } catch (error) {
     console.error('[markdownToHtml] Error while parsing markdown:')
     console.error(error)

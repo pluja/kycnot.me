@@ -17,6 +17,19 @@ export function interpolate(value: number, start: number, end: number) {
   return start + (end - start) * value
 }
 
+const numberFormats = new Map<string, Intl.NumberFormat>()
+
+// numberFormatFor keeps one formatter per option set, since toLocaleString builds a new Intl.NumberFormat on every
+// call. The option sets all come from code, so the map stays small.
+function numberFormatFor(options: Intl.NumberFormatOptions) {
+  const key = JSON.stringify(options)
+  const existing = numberFormats.get(key)
+  if (existing) return existing
+  const format = new Intl.NumberFormat(undefined, options)
+  numberFormats.set(key, format)
+  return format
+}
+
 export type FormatNumberOptions = Intl.NumberFormatOptions & {
   roundDigits?: number
   showSign?: boolean
@@ -28,7 +41,7 @@ export function formatNumber(
   { roundDigits = 0, showSign = true, removeTrailingZeros = true, ...formatOptions }: FormatNumberOptions = {}
 ) {
   const rounded = round(value, roundDigits)
-  const formatted = rounded.toLocaleString(undefined, formatOptions)
+  const formatted = numberFormatFor(formatOptions).format(rounded)
   const withoutTrailingZeros = removeTrailingZeros ? formatted.replace(/\.0+$/, '') : formatted
   const withSign = showSign && value > 0 ? `+${withoutTrailingZeros}` : withoutTrailingZeros
   return withSign
