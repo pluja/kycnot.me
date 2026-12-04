@@ -288,12 +288,8 @@ function selectOption(root: HTMLDetailsElement, option: HTMLAnchorElement, opts?
   root.querySelectorAll<HTMLAnchorElement>('[data-swap-select-option]').forEach((o) => {
     if (o === option) {
       o.setAttribute('aria-current', 'true')
-      o.classList.remove('text-day-200', 'hover:bg-night-800')
-      o.classList.add('bg-green-500/10', 'text-green-100')
     } else {
       o.removeAttribute('aria-current')
-      o.classList.remove('bg-green-500/10', 'text-green-100')
-      o.classList.add('text-day-200', 'hover:bg-night-800')
     }
   })
 

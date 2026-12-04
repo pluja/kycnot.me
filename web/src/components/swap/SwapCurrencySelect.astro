@@ -3,20 +3,17 @@ import { Icon } from 'astro-icon/components'
 
 import { cn } from '../../lib/cn'
 import { FALLBACK_ICON } from '../../lib/exchange/currencyMapping'
-
-import SwapCurrencyOption from './SwapCurrencyOption.astro'
+import { fillCurrencyListOptions, getCurrencyListTemplates } from '../../lib/exchange/swapCurrencyList'
 
 import type { SwapFormInput } from './SwapFormAndResults.astro'
-import type { SwapOption } from '../../lib/exchange/swapCurrencies'
+import type { SwapCurrencies, SwapOption } from '../../lib/exchange/swapCurrencies'
 import type { HTMLAttributes } from 'astro/types'
 
 type Props = Omit<HTMLAttributes<'div'>, 'name'> & {
   name: 'from' | 'to'
   selected: string
   input: SwapFormInput
-  popular: SwapOption[]
-  other: SwapOption[]
-  byValue: Map<string, SwapOption>
+  currencies: SwapCurrencies
 }
 
 const FALLBACK_OPTION: SwapOption = {
@@ -28,9 +25,14 @@ const FALLBACK_OPTION: SwapOption = {
   popular: true,
 }
 
-const { name, selected, input, popular, other, byValue, class: className, ...htmlProps } = Astro.props
+const { name, selected, input, currencies, class: className, ...htmlProps } = Astro.props
+const { popular, other, byValue } = currencies
 
 const selectedOption = byValue.get(selected) ?? popular[0] ?? other[0] ?? FALLBACK_OPTION
+
+const templates = getCurrencyListTemplates(currencies)[name]
+const popularOptionsHtml = fillCurrencyListOptions(templates.popular, name, selected, input)
+const otherOptionsHtml = fillCurrencyListOptions(templates.other, name, selected, input)
 ---
 
 <details id={`swap-currency-${name}`} data-swap-select class={cn('group relative', className)} {...htmlProps}>
@@ -91,11 +93,7 @@ const selectedOption = byValue.get(selected) ?? popular[0] ?? other[0] ?? FALLBA
           </div>
         )
       }
-      {
-        popular.map((o) => (
-          <SwapCurrencyOption option={o} name={name} group="popular" selected={selected} input={input} />
-        ))
-      }
+      <Fragment set:html={popularOptionsHtml} />
       {
         other.length > 0 && (
           <div
@@ -107,23 +105,10 @@ const selectedOption = byValue.get(selected) ?? popular[0] ?? other[0] ?? FALLBA
           </div>
         )
       }
-      {
-        other.map((o) => (
-          <SwapCurrencyOption option={o} name={name} group="other" selected={selected} input={input} />
-        ))
-      }
+      <Fragment set:html={otherOptionsHtml} />
       <div class="hidden px-3 py-6 text-center text-sm text-day-500" data-swap-select-empty>
         No currencies match "<span data-swap-select-query></span>"
       </div>
     </div>
   </div>
 </details>
-
-<style>
-  /* Skip layout + paint for offscreen options; the two 300-500 item lists
-     become smooth on weaker devices. 36px is the rendered row height. */
-  .swap-select-option {
-    content-visibility: auto;
-    contain-intrinsic-size: 0 36px;
-  }
-</style>

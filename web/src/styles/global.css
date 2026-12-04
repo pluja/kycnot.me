@@ -118,6 +118,23 @@
   }
 }
 
+/* Swap currency dropdown rows. The HTML is built in swapCurrencyList.ts, so the styles live here.
+   content-visibility skips layout and paint of offscreen rows; 36px is the rendered row height. */
+@utility swap-option {
+  @apply flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-day-200 transition-colors;
+  content-visibility: auto;
+  contain-intrinsic-size: 0 36px;
+  &:not([aria-current='true']) {
+    @apply hover:bg-night-800;
+  }
+  &[aria-current='true'] {
+    @apply bg-green-500/10 text-green-100;
+  }
+  &:focus-visible {
+    @apply bg-night-800 outline-none;
+  }
+}
+
 @utility no-scrollbar {
   &::-webkit-scrollbar {
     display: none;

@@ -1,8 +1,10 @@
 ---
 import { Icon } from 'astro-icon/components'
 import { actions } from 'astro:actions'
+import iconSets from 'virtual:astro-icon'
 
 import { cn } from '../../lib/cn'
+import { buildCurrencySprite } from '../../lib/exchange/swapCurrencySprite'
 import { buildSwapUrl, SWAP_OOB_TARGETS } from '../../lib/exchange/swapUrls'
 
 import SwapCurrencySelect from './SwapCurrencySelect.astro'
@@ -45,6 +47,11 @@ const swapHref = buildSwapUrl(input.to, input.from, {
 
 const submitAction = `/swap${actions.swap.quote}`
 
+// The currency options point at these sprite symbols. The form is never swapped by HTMX, so the symbols stay
+// defined while the dropdowns are replaced. The sprite is hidden by size, not display:none, which breaks
+// <use> references in some browsers.
+const currencySprite = buildCurrencySprite(iconSets)
+
 const inputClass =
   'w-full min-w-0 appearance-none border-0 bg-transparent p-0 font-mono text-xl font-medium text-white tabular-nums outline-none placeholder:text-day-700 focus:ring-0 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
 
@@ -80,6 +87,8 @@ const labelClass = 'text-[10px] font-semibold tracking-[0.2em] text-day-500 uppe
   />
   <input type="hidden" name="trigger" value="" data-swap-trigger />
 
+  <svg aria-hidden="true" class="absolute size-0 overflow-hidden" set:html={currencySprite} />
+
   <div class="grid gap-1 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-x-2 sm:gap-y-0">
     <div class={panelClass}>
       <div class={cn(panelBodyClass, 'sm:pr-8')}>
@@ -97,14 +106,7 @@ const labelClass = 'text-[10px] font-semibold tracking-[0.2em] text-day-500 uppe
             class={inputClass}
           />
         </div>
-        <SwapCurrencySelect
-          name="from"
-          selected={input.from}
-          input={input}
-          popular={currencies.popular}
-          other={currencies.other}
-          byValue={currencies.byValue}
-        />
+        <SwapCurrencySelect name="from" selected={input.from} input={input} currencies={currencies} />
       </div>
       <SwapMarketHint id="swap-market-send" isTypedSide={amountSide === 'send'} market={market ?? null} />
     </div>
@@ -138,14 +140,7 @@ const labelClass = 'text-[10px] font-semibold tracking-[0.2em] text-day-500 uppe
             class={inputClass}
           />
         </div>
-        <SwapCurrencySelect
-          name="to"
-          selected={input.to}
-          input={input}
-          popular={currencies.popular}
-          other={currencies.other}
-          byValue={currencies.byValue}
-        />
+        <SwapCurrencySelect name="to" selected={input.to} input={input} currencies={currencies} />
       </div>
       <SwapMarketHint
         id="swap-market-receive"
