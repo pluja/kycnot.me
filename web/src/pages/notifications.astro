@@ -24,7 +24,7 @@ import { zodParseQueryParamsStoringErrors } from '../lib/parseUrlFilters'
 import { prisma } from '../lib/prisma'
 import { makeLoginUrl } from '../lib/redirectUrls'
 import { transformCase } from '../lib/strings'
-import { siteOrigin, urlWithParams } from '../lib/urls'
+import { browserOriginForUrl, siteOrigin, urlWithParams } from '../lib/urls'
 
 import type { Prisma } from '@prisma/client'
 
@@ -119,7 +119,7 @@ const notifications = dbNotifications.map((notification) => ({
   typeInfo: getNotificationTypeInfo(notification.type),
   title: makeNotificationTitle(notification, user),
   content: makeNotificationContent(notification),
-  actions: makeNotificationActions(notification, siteOrigin),
+  actions: makeNotificationActions(notification, browserOriginForUrl(Astro.url)),
 }))
 ---
 
