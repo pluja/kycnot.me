@@ -1,6 +1,7 @@
 ---
 import { format } from 'date-fns'
 
+import { formatCount } from '../lib/numbers'
 import { countOf } from '../lib/pluralize'
 import { computeTrustUnlocks, type TrustFacts } from '../lib/trust'
 
@@ -14,7 +15,7 @@ const summary =
     ? [
         [
           facts.publishedPosts > 0 && countOf(facts.publishedPosts, 'comment', 'comments'),
-          facts.checkedProofPosts > 0 && `${facts.checkedProofPosts.toLocaleString()} with checked proof`,
+          facts.checkedProofPosts > 0 && `${formatCount(facts.checkedProofPosts)} with checked proof`,
           `member since ${format(memberSince, 'yyyy')}`,
         ]
           .filter((item) => !!item)

@@ -30,6 +30,8 @@ function numberFormatFor(options: Intl.NumberFormatOptions) {
   return format
 }
 
+export const formatCount = (count: number) => numberFormatFor({}).format(count)
+
 export type FormatNumberOptions = Intl.NumberFormatOptions & {
   roundDigits?: number
   showSign?: boolean

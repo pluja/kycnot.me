@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import { round } from 'lodash-es'
 
-import { formatNumber, type FormatNumberOptions } from './numbers'
+import { formatCount, formatNumber, type FormatNumberOptions } from './numbers'
 
 void test('formatNumber gives the same text as toLocaleString for every option set', () => {
   const cases: [number, FormatNumberOptions][] = [
@@ -28,5 +28,11 @@ void test('formatNumber gives the same text as toLocaleString for every option s
       formatNumber(value, { roundDigits, showSign, removeTrailingZeros, ...intlOptions }),
       expected
     )
+  }
+})
+
+void test('formatCount gives the same text as toLocaleString', () => {
+  for (const count of [0, 1, 999, 1000, 1234567, -42]) {
+    assert.equal(formatCount(count), count.toLocaleString())
   }
 })

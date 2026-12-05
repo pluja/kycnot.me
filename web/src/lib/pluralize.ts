@@ -1,3 +1,4 @@
+import { formatCount } from './numbers'
 import { transformCase } from './strings'
 
 const knownPlurals = {
@@ -134,4 +135,4 @@ export function pluralizeAny(
 
 // countOf writes a number with the noun that fits it, such as "1 post" or "3 posts".
 export const countOf = (count: number, one: string, many: string) =>
-  `${count.toLocaleString()} ${count === 1 ? one : many}`
+  `${formatCount(count)} ${count === 1 ? one : many}`
