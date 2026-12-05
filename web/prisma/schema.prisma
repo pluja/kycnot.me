@@ -205,6 +205,7 @@ model Comment {
   notificationPreferenceswatchedComments NotificationPreferences[] @relation("watchedComments")
   Notification                           Notification[]
 
+  @@index([parentId])
   @@index([replyToId])
   @@index([status])
   @@index([moderationState])
